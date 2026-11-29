@@ -15,7 +15,7 @@ h1{font-size:22px;margin:0 0 4px}
 .sub{color:var(--mu);margin:0 0 20px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:0 0 14px}
 label{display:block;font-size:14px;color:var(--mu);margin:12px 0 4px}
-input[type=email],input[type=password],input[type=text],select{width:100%;font:inherit;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
+input[type=email],input[type=password],input[type=text],input[type=month],select{width:100%;font:inherit;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
 button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:14px;width:100%;background:var(--ac);color:var(--on);cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
 button.ghost{background:transparent;color:var(--tx);border:1px solid var(--bd)}
@@ -41,6 +41,27 @@ li:first-child{border-top:0}
 li a{color:var(--ac);cursor:pointer;text-decoration:underline}
 .err{color:var(--bad);margin:10px 0 0}
 li select{width:auto;max-width:55%;padding:8px}
+#reportWrap{background:#fff;color:#000;border-radius:14px;padding:12px;margin-bottom:14px;overflow-x:auto}
+#reportWrap table{width:100%;border-collapse:collapse;font-size:13px}
+#reportWrap th,#reportWrap td{border:1px solid #999;padding:3px 5px;text-align:center}
+.rbad{color:#b00020;font-weight:700}
+.rp{margin-bottom:24px}
+.rp h2{font-size:18px;margin:0 0 6px}
+.rpinfo{margin:0 0 8px}
+.rpsum{margin:8px 0}
+.rpsign{margin:18px 0 0}
+.rpfoot{margin:6px 0 0;font-size:11px;color:#555}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff}
+  #auth,#app>*:not(#reportWrap){display:none!important}
+  main{max-width:none;padding:0}
+  #reportWrap{padding:0;border-radius:0;overflow:visible}
+  .rp{page-break-after:always;margin:0}
+  .rp:last-child{page-break-after:auto}
+  #reportWrap table{font-size:11px}
+  #reportWrap th,#reportWrap td{padding:2px 4px}
+}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -111,6 +132,19 @@ li select{width:auto;max-width:55%;padding:8px}
       <ul id="staffLoc"></ul>
       <p id="lmsg" class="err"></p>
     </details>
+    <details class="card" id="repCard" hidden>
+      <summary data-i="repTitle"></summary>
+      <label for="rMonth" data-i="repMonth"></label>
+      <input id="rMonth" type="month">
+      <label for="rName" data-i="repName"></label>
+      <input id="rName" type="text">
+      <div class="row" style="margin-top:12px">
+        <button id="repGen" data-i="repGen"></button>
+        <button class="ghost" id="repPrint" data-i="repPrint"></button>
+      </div>
+      <p id="rmsg" class="err"></p>
+    </details>
+    <div id="reportWrap" hidden></div>
     <details class="card" id="cleanCard" hidden>
       <summary data-i="cleanTitle"></summary>
       <p class="sub" style="margin:8px 0" data-i="cleanHint"></p>
@@ -172,7 +206,11 @@ const T = {
     useHere: '用我现在的位置', saveLoc: '保存地点', assign: '员工打卡地点', defaultLoc: '公司（默认）', del: '删除',
     confirmDel: '确定删除这个地点？使用它的员工会改回公司地点。', locBad: '请填写名称和有效的坐标', saved: '已保存', gettingGps: '正在获取位置…',
     cleanTitle: '清理旧照片（管理员）', cleanHint: '只删除自拍照，打卡时间、距离、迟到早退记录会保留。', cleanDays: '删除多少天前的照片（至少 7）', cleanBtn: '开始清理',
-    cleanConfirm: d => '确定删除 ' + d + ' 天前的所有自拍照？删除后无法恢复。', cleanBad: '请填写不少于 7 的天数', cleanProg: n => '已删除 ' + n + ' 张…', cleanDone: n => '完成，共删除 ' + n + ' 张照片', photoGone: '照片已删除'
+    cleanConfirm: d => '确定删除 ' + d + ' 天前的所有自拍照？删除后无法恢复。', cleanBad: '请填写不少于 7 的天数', cleanProg: n => '已删除 ' + n + ' 张…', cleanDone: n => '完成，共删除 ' + n + ' 张照片', photoGone: '照片已删除',
+    repTitle: '月度考勤报表（管理员）', repMonth: '月份', repName: '姓名或工号（留空 = 全部员工）', repGen: '生成报表', repPrint: '打印 / 保存 PDF',
+    repDoc: '考勤月报', colDate: '日期', colNote: '备注', empName: '姓名', empNo: '工号', sumDays: '出勤天数', sumLate: '迟到次数', sumEarly: '早退次数',
+    sumInc: '未打满 4 次的天数', sign: '员工签字：____________    主管签字：____________', noMatch: '没有找到符合的员工', repFail: '生成失败：',
+    repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间'
   },
   id: {
     title: 'Absensi Karyawan QMB', loginSub: 'Masuk dengan akun dari perusahaan', email: 'Email', password: 'Kata sandi', login: 'Masuk',
@@ -194,7 +232,11 @@ const T = {
     useHere: 'Pakai lokasi saya', saveLoc: 'Simpan lokasi', assign: 'Lokasi absen karyawan', defaultLoc: 'Kantor (default)', del: 'Hapus',
     confirmDel: 'Hapus lokasi ini? Karyawan yang memakainya kembali ke kantor.', locBad: 'Isi nama dan koordinat yang valid', saved: 'Tersimpan', gettingGps: 'Mengambil lokasi…',
     cleanTitle: 'Hapus foto lama (Admin)', cleanHint: 'Hanya foto selfie yang dihapus; waktu, jarak, dan status terlambat tetap tersimpan.', cleanDays: 'Hapus foto yang lebih lama dari (hari, min. 7)', cleanBtn: 'Mulai hapus',
-    cleanConfirm: d => 'Hapus semua foto selfie yang lebih lama dari ' + d + ' hari? Tidak bisa dibatalkan.', cleanBad: 'Isi jumlah hari minimal 7', cleanProg: n => 'Terhapus ' + n + ' foto…', cleanDone: n => 'Selesai, ' + n + ' foto dihapus', photoGone: 'Foto dihapus'
+    cleanConfirm: d => 'Hapus semua foto selfie yang lebih lama dari ' + d + ' hari? Tidak bisa dibatalkan.', cleanBad: 'Isi jumlah hari minimal 7', cleanProg: n => 'Terhapus ' + n + ' foto…', cleanDone: n => 'Selesai, ' + n + ' foto dihapus', photoGone: 'Foto dihapus',
+    repTitle: 'Laporan absensi bulanan (Admin)', repMonth: 'Bulan', repName: 'Nama atau no. karyawan (kosong = semua)', repGen: 'Buat laporan', repPrint: 'Cetak / Simpan PDF',
+    repDoc: 'Laporan Absensi Bulanan', colDate: 'Tanggal', colNote: 'Ket.', empName: 'Nama', empNo: 'No.', sumDays: 'Hari hadir', sumLate: 'Terlambat (kali)', sumEarly: 'Pulang awal (kali)',
+    sumInc: 'Hari kurang dari 4 absen', sign: 'Tanda tangan karyawan: ____________    Atasan: ____________', noMatch: 'Karyawan tidak ditemukan', repFail: 'Gagal membuat laporan: ',
+    repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak'
   }
 };
 let lang = 'id';
@@ -294,6 +336,8 @@ function setBtns(off) {
 async function loadLocations() {
   const card = $('locCard');
   $('cleanCard').hidden = !(me && me.role === 'admin');
+  $('repCard').hidden = !(me && me.role === 'admin');
+  if (!$('rMonth').value) $('rMonth').value = today().slice(0, 7);
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   card.hidden = false;
   const {data: locs} = await sb.from('locations').select('id,name,lat,lng,radius_m').order('created_at');
@@ -327,6 +371,90 @@ async function loadLocations() {
     li.append(n, sel); sl.append(li);
   });
 }
+
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const SLOT = {am_in: 'am_in', am_out: 'am_out', pm_in: 'pm_in', pm_out: 'pm_out', in: 'am_in', out: 'pm_out'};
+
+function empBlock(p, byDay, y, m, days) {
+  const mm = String(m).padStart(2, '0');
+  const box = el('section', null, 'rp');
+  box.append(el('h2', t('repDoc') + ' · ' + y + '-' + mm));
+  box.append(el('p', t('empName') + ': ' + p.full_name + '     ' + t('empNo') + ': ' + (p.employee_no || '-'), 'rpinfo'));
+  const tb = el('table');
+  const hr = el('tr');
+  [t('colDate'), kindName('am_in'), kindName('am_out'), kindName('pm_in'), kindName('pm_out'), t('colNote')].forEach(h => hr.append(el('th', h)));
+  tb.append(hr);
+  let present = 0, late = 0, early = 0, inc = 0;
+  for (let d = 1; d <= days; d++) {
+    const rec = byDay[y + '-' + mm + '-' + String(d).padStart(2, '0')] || {};
+    const tr = el('tr');
+    const wd = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'id-ID', {weekday: 'short', timeZone: 'UTC'});
+    tr.append(el('td', d + ' ' + wd));
+    const notes = [];
+    KIND_LIST.forEach(k => {
+      const r = rec[k];
+      const td = el('td', r ? hm(r.created_at) : '');
+      if (r && r.flag) {
+        td.className = 'rbad';
+        notes.push(kindName(k) + flagName(r.flag));
+        if (r.flag === 'late') late++; else early++;
+      }
+      tr.append(td);
+    });
+    const cnt = KIND_LIST.filter(k => rec[k]).length;
+    if (cnt) { present++; if (cnt < 4) inc++; }
+    tr.append(el('td', notes.join(' ')));
+    tb.append(tr);
+  }
+  box.append(tb);
+  box.append(el('p', t('sumDays') + ': ' + present + '    ' + t('sumLate') + ': ' + late + '    ' + t('sumEarly') + ': ' + early + '    ' + t('sumInc') + ': ' + inc, 'rpsum'));
+  box.append(el('p', t('sign'), 'rpsign'));
+  box.append(el('p', t('printedAt') + ': ' + new Date().toLocaleString('en-GB', {timeZone: tz}) + ' WIB', 'rpfoot'));
+  return box;
+}
+
+async function buildReport() {
+  const out = $('rmsg'), wrap = $('reportWrap');
+  out.style.color = ''; out.textContent = t('repLoading');
+  const mv = $('rMonth').value;
+  if (!/^\d{4}-\d{2}$/.test(mv)) { out.textContent = t('repBadMonth'); return false; }
+  const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7));
+  const days = new Date(y, m, 0).getDate();
+  const from = mv + '-01', to = mv + '-' + String(days).padStart(2, '0');
+  const q = $('rName').value.trim().toLowerCase();
+  try {
+    const {data: ps, error: pe} = await sb.from('profiles').select('id,full_name,employee_no,role,active').order('employee_no');
+    if (pe) throw pe;
+    let rows = [];
+    for (let i = 0; i < 30; i++) {
+      const {data, error} = await sb.from('attendance').select('user_id,kind,flag,work_date,created_at')
+        .gte('work_date', from).lte('work_date', to).order('created_at').range(i * 1000, i * 1000 + 999);
+      if (error) throw error;
+      rows = rows.concat(data);
+      if (data.length < 1000) break;
+    }
+    const by = {};
+    rows.forEach(r => {
+      const k = SLOT[r.kind]; if (!k) return;
+      const u = by[r.user_id] || (by[r.user_id] = {});
+      const dd = u[r.work_date] || (u[r.work_date] = {});
+      if (!dd[k]) dd[k] = r;
+    });
+    const list = ps.filter(p =>
+      (!q || (p.full_name || '').toLowerCase().includes(q) || (p.employee_no || '').toLowerCase().includes(q)) &&
+      (by[p.id] || (p.role === 'employee' && p.active)));
+    wrap.textContent = '';
+    if (!list.length) { wrap.hidden = true; out.textContent = t('noMatch'); return false; }
+    list.forEach(p => wrap.append(empBlock(p, by[p.id] || {}, y, m, days)));
+    wrap.hidden = false;
+    out.style.color = 'var(--ok)'; out.textContent = t('repCount', list.length);
+    return true;
+  } catch (e) {
+    wrap.hidden = true; out.textContent = t('repFail') + e.message; return false;
+  }
+}
+$('repGen').onclick = async () => { if (await buildReport()) $('reportWrap').scrollIntoView({behavior: 'smooth'}); };
+$('repPrint').onclick = async () => { if (await buildReport()) window.print(); };
 
 $('cleanBtn').onclick = async () => {
   const days = parseInt($('cDays').value, 10), out = $('cmsg');
