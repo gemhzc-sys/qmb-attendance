@@ -41,6 +41,8 @@ li:first-child{border-top:0}
 li a{color:var(--ac);cursor:pointer;text-decoration:underline}
 .err{color:var(--bad);margin:10px 0 0}
 li select{width:auto;max-width:55%;padding:8px}
+.chk{display:inline-flex;align-items:center;gap:6px;margin:6px 14px 0 0;color:var(--tx);font-size:15px}
+.chk input{width:auto}
 #reportWrap{background:#fff;color:#000;border-radius:14px;padding:12px;margin-bottom:14px;overflow-x:auto}
 #reportWrap table{width:100%;border-collapse:collapse;font-size:13px}
 #reportWrap th,#reportWrap td{border:1px solid #999;padding:3px 5px;text-align:center}
@@ -203,7 +205,7 @@ const T = {
     farBad: (d, r) => '不在打卡范围内：距离打卡地点 ' + d + ' 米，允许 ' + r + ' 米内',
     okMsg: (k, d) => k + '打卡成功，距离打卡地点 ' + d + ' 米', meters: d => '（' + d + ' 米）',
     locTitle: '打卡地点设置（管理员）', locList: '已有地点', locName: '地点名称', lat: '纬度', lng: '经度', radius: '允许半径（米）',
-    useHere: '用我现在的位置', saveLoc: '保存地点', assign: '员工打卡地点', defaultLoc: '公司（默认）', del: '删除',
+    useHere: '用我现在的位置', saveLoc: '保存地点', assign: '员工打卡地点（可多选）', companyPlace: '公司', placesNeed: '至少要选一个地点', defaultLoc: '公司（默认）', del: '删除',
     confirmDel: '确定删除这个地点？使用它的员工会改回公司地点。', locBad: '请填写名称和有效的坐标', saved: '已保存', gettingGps: '正在获取位置…',
     cleanTitle: '清理旧照片（管理员）', cleanHint: '只删除自拍照，打卡时间、距离、迟到早退记录会保留。', cleanDays: '删除多少天前的照片（至少 7）', cleanBtn: '开始清理',
     cleanConfirm: d => '确定删除 ' + d + ' 天前的所有自拍照？删除后无法恢复。', cleanBad: '请填写不少于 7 的天数', cleanProg: n => '已删除 ' + n + ' 张…', cleanDone: n => '完成，共删除 ' + n + ' 张照片', photoGone: '照片已删除',
@@ -229,7 +231,7 @@ const T = {
     farBad: (d, r) => 'Di luar area absen: jarak ke lokasi absen ' + d + ' m, batas ' + r + ' m',
     okMsg: (k, d) => 'Absen ' + k + ' berhasil, jarak ke lokasi absen ' + d + ' m', meters: d => ' (' + d + ' m)',
     locTitle: 'Pengaturan lokasi absen (Admin)', locList: 'Lokasi tersedia', locName: 'Nama lokasi', lat: 'Lintang', lng: 'Bujur', radius: 'Radius yang diizinkan (m)',
-    useHere: 'Pakai lokasi saya', saveLoc: 'Simpan lokasi', assign: 'Lokasi absen karyawan', defaultLoc: 'Kantor (default)', del: 'Hapus',
+    useHere: 'Pakai lokasi saya', saveLoc: 'Simpan lokasi', assign: 'Lokasi absen karyawan (bisa lebih dari satu)', companyPlace: 'Kantor', placesNeed: 'Pilih minimal satu lokasi', defaultLoc: 'Kantor (default)', del: 'Hapus',
     confirmDel: 'Hapus lokasi ini? Karyawan yang memakainya kembali ke kantor.', locBad: 'Isi nama dan koordinat yang valid', saved: 'Tersimpan', gettingGps: 'Mengambil lokasi…',
     cleanTitle: 'Hapus foto lama (Admin)', cleanHint: 'Hanya foto selfie yang dihapus; waktu, jarak, dan status terlambat tetap tersimpan.', cleanDays: 'Hapus foto yang lebih lama dari (hari, min. 7)', cleanBtn: 'Mulai hapus',
     cleanConfirm: d => 'Hapus semua foto selfie yang lebih lama dari ' + d + ' hari? Tidak bisa dibatalkan.', cleanBad: 'Isi jumlah hari minimal 7', cleanProg: n => 'Terhapus ' + n + ' foto…', cleanDone: n => 'Selesai, ' + n + ' foto dihapus', photoGone: 'Foto dihapus',
@@ -341,7 +343,7 @@ async function loadLocations() {
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   card.hidden = false;
   const {data: locs} = await sb.from('locations').select('id,name,lat,lng,radius_m').order('created_at');
-  const {data: staff} = await sb.from('profiles').select('id,full_name,employee_no,role,location_id').eq('role', 'employee').order('employee_no');
+  const {data: staff} = await sb.from('profiles').select('id,full_name,employee_no,role,use_company').eq('role', 'employee').order('employee_no');
   const ul = $('locList'); ul.textContent = '';
   (locs || []).forEach(l => {
     const li = document.createElement('li');
@@ -355,20 +357,33 @@ async function loadLocations() {
     };
     li.append(sp, a); ul.append(li);
   });
+  const {data: links} = await sb.from('employee_locations').select('user_id,location_id');
+  const has = {};
+  (links || []).forEach(x => { (has[x.user_id] || (has[x.user_id] = new Set())).add(x.location_id); });
   const sl = $('staffLoc'); sl.textContent = '';
   (staff || []).forEach(p => {
-    const li = document.createElement('li');
-    const n = document.createElement('span'); n.textContent = p.full_name + ' (' + (p.employee_no || '-') + ')';
-    const sel = document.createElement('select');
-    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = t('defaultLoc'); sel.append(o0);
-    (locs || []).forEach(l => { const o = document.createElement('option'); o.value = l.id; o.textContent = l.name; sel.append(o); });
-    sel.value = p.location_id || '';
-    sel.onchange = async () => {
-      const {error} = await sb.rpc('set_employee_location', {p_user: p.id, p_location: sel.value || null});
+    const li = el('li'); li.style.display = 'block';
+    li.append(el('strong', p.full_name + ' (' + (p.employee_no || '-') + ')'));
+    const box = el('div'); const boxes = [];
+    const mine = has[p.id] || new Set();
+    const noCustom = mine.size === 0;
+    const save = async () => {
+      const useC = boxes.find(b => b.dataset.id === 'company').checked;
+      const ids = boxes.filter(b => b.dataset.id !== 'company' && b.checked).map(b => b.dataset.id);
+      const {error} = await sb.rpc('set_employee_places', {p_user: p.id, p_use_company: useC, p_locations: ids});
       $('lmsg').style.color = error ? '' : 'var(--ok)';
-      $('lmsg').textContent = error ? error.message : t('saved');
+      $('lmsg').textContent = error ? t('placesNeed') : t('saved');
+      if (error) loadLocations();
     };
-    li.append(n, sel); sl.append(li);
+    const mk = (label, checked, id) => {
+      const lb = el('label', null, 'chk');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = checked; cb.dataset.id = id; cb.onchange = save;
+      lb.append(cb, document.createTextNode(label));
+      boxes.push(cb); box.append(lb);
+    };
+    mk(t('companyPlace'), noCustom || p.use_company !== false, 'company');
+    (locs || []).forEach(l => mk(l.name, mine.has(l.id), l.id));
+    li.append(box); sl.append(li);
   });
 }
 
