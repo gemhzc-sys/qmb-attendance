@@ -128,6 +128,12 @@ li select{width:auto;max-width:55%;padding:8px}
       <strong style="color:var(--bad)" data-i="alertTitle"></strong>
       <ul id="alerts"></ul>
     </div>
+    <details class="card" id="staffCard" hidden>
+      <summary data-i="staffTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="staffHint"></p>
+      <ul id="staffEdit"></ul>
+      <p id="smsg" class="err"></p>
+    </details>
     <details class="card" id="locCard" hidden>
       <summary data-i="locTitle"></summary>
       <p class="sub" style="margin:8px 0" data-i="locList"></p>
@@ -228,7 +234,8 @@ const T = {
     sumInc: '未打满 4 次的天数', sign: '员工签字：____________    主管签字：____________', noMatch: '没有找到符合的员工', repFail: '生成失败：',
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
-    noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明'
+    noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
+    staffTitle: '员工名单：修改姓名（管理员）', staffHint: '改好名字后点保存。登录用的邮箱不变，只是显示的名字变了。', active: '在职', saveShort: '保存', nameEmpty: '请填写姓名', noDup: '工号重复，请换一个'
   },
   id: {
     title: 'Absensi Karyawan QMB', loginSub: 'Masuk dengan akun dari perusahaan', email: 'Email', password: 'Kata sandi', login: 'Masuk',
@@ -256,20 +263,26 @@ const T = {
     sumInc: 'Hari kurang dari 4 absen', sign: 'Tanda tangan karyawan: ____________    Atasan: ____________', noMatch: 'Karyawan tidak ditemukan', repFail: 'Gagal membuat laporan: ',
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
-    noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir'
+    noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
+    staffTitle: 'Daftar karyawan: ubah nama (Admin)', staffHint: 'Ubah nama lalu simpan. Email login tetap sama, hanya nama tampilan yang berubah.', active: 'Aktif', saveShort: 'Simpan', nameEmpty: 'Isi nama', noDup: 'Nomor karyawan sudah dipakai'
   }
 };
-let lang = 'id';
-try { lang = localStorage.getItem('lang') || ''; } catch (e) {}
-if (lang !== 'zh' && lang !== 'id') lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'id';
-const t = (k, ...a) => { const v = T[lang][k]; return typeof v === 'function' ? v(...a) : v; };
-const kindName = k => (lang === 'zh' ? KZ : KI)[k] || k;
-const flagName = f => (lang === 'zh' ? FZ : FI)[f] || f;
+let lang = 'both';
+try { lang = localStorage.getItem('lang2') || 'both'; } catch (e) {}
+if (lang !== 'both' && lang !== 'zh' && lang !== 'id') lang = 'both';
+const t = (k, ...a) => {
+  const one = L => { const v = T[L][k]; return typeof v === 'function' ? v(...a) : v; };
+  if (lang === 'both') { const z = one('zh'), i = one('id'); return z === i ? z : z + ' / ' + i; }
+  return one(lang);
+};
+const kindName = k => lang === 'both' ? (KZ[k] || k) + ' / ' + (KI[k] || k) : (lang === 'zh' ? KZ : KI)[k] || k;
+const flagName = f => lang === 'both' ? (FZ[f] || f) + ' / ' + (FI[f] || f) : (lang === 'zh' ? FZ : FI)[f] || f;
+const LANG_LABEL = {both: '中文 + Indonesia', zh: '中文', id: 'Indonesia'};
 
 function applyLang() {
-  document.documentElement.lang = lang;
+  document.documentElement.lang = lang === 'id' ? 'id' : 'zh';
   document.querySelectorAll('[data-i]').forEach(e => { e.textContent = t(e.dataset.i); });
-  document.querySelectorAll('.lgbtn').forEach(b => { b.textContent = t('other'); });
+  document.querySelectorAll('.lgbtn').forEach(b => { b.textContent = LANG_LABEL[lang]; });
   $('pickTxt').textContent = t(photo ? 'repick' : 'pick');
   if (me) $('who').textContent = me.full_name + (me.role === 'admin' ? t('adminTag') : '');
   setBtns(busy);
@@ -277,8 +290,8 @@ function applyLang() {
   if (me) { loadToday(); loadLocations(); }
 }
 document.querySelectorAll('.lgbtn').forEach(b => b.onclick = () => {
-  lang = lang === 'zh' ? 'id' : 'zh';
-  try { localStorage.setItem('lang', lang); } catch (e) {}
+  lang = lang === 'both' ? 'zh' : lang === 'zh' ? 'id' : 'both';
+  try { localStorage.setItem('lang2', lang); } catch (e) {}
   applyLang();
 });
 
@@ -361,9 +374,11 @@ async function loadLocations() {
   const card = $('locCard');
   $('cleanCard').hidden = !(me && me.role === 'admin');
   $('repCard').hidden = !(me && me.role === 'admin');
+  $('staffCard').hidden = !(me && me.role === 'admin');
   if (!$('rMonth').value) $('rMonth').value = today().slice(0, 7);
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   card.hidden = false;
+  loadStaff();
   const {data: locs} = await sb.from('locations').select('id,name,lat,lng,radius_m').order('created_at');
   const {data: staff} = await sb.from('profiles').select('id,full_name,employee_no,role,use_company').eq('role', 'employee').order('employee_no');
   const ul = $('locList'); ul.textContent = '';
@@ -425,7 +440,7 @@ function empBlock(p, byDay, noteDay, y, m, days) {
   for (let d = 1; d <= days; d++) {
     const rec = byDay[y + '-' + mm + '-' + String(d).padStart(2, '0')] || {};
     const tr = el('tr');
-    const wd = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'id-ID', {weekday: 'short', timeZone: 'UTC'});
+    const wd = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'id' ? 'id-ID' : 'zh-CN', {weekday: 'short', timeZone: 'UTC'});
     tr.append(el('td', d + ' ' + wd));
     const notes = [];
     KIND_LIST.forEach(k => {
@@ -581,6 +596,32 @@ $('noteBtn').onclick = async () => {
   $('nText').value = '';
   loadNotes();
 };
+
+async function loadStaff() {
+  const {data: staff, error} = await sb.from('profiles').select('id,full_name,employee_no,active').eq('role', 'employee').order('employee_no');
+  const ul = $('staffEdit'); ul.textContent = '';
+  if (error) { $('smsg').textContent = error.message; return; }
+  (staff || []).forEach(p => {
+    const li = el('li'); li.style.display = 'block';
+    const name = document.createElement('input'); name.type = 'text'; name.value = p.full_name || ''; name.maxLength = 60;
+    const row = el('div', null, 'row'); row.style.cssText = 'align-items:center;margin-top:8px;gap:8px';
+    const no = document.createElement('input'); no.type = 'text'; no.value = p.employee_no || ''; no.placeholder = t('empNo'); no.maxLength = 20;
+    const lb = el('label', null, 'chk'); lb.style.cssText = 'margin:0;flex:none';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!p.active;
+    lb.append(cb, document.createTextNode(t('active')));
+    const btn = el('button', t('saveShort')); btn.style.cssText = 'width:auto;flex:none;padding:10px 14px';
+    btn.onclick = async () => {
+      const out = $('smsg'); out.style.color = '';
+      if (!name.value.trim()) { out.textContent = t('nameEmpty'); return; }
+      const {error: ue} = await sb.rpc('update_employee', {p_user: p.id, p_name: name.value, p_no: no.value, p_active: cb.checked});
+      if (ue) { out.textContent = /duplicate/i.test(ue.message) ? t('noDup') : ue.message; return; }
+      out.style.color = 'var(--ok)'; out.textContent = t('saved');
+      loadToday(); loadLocations();
+    };
+    row.append(no, lb, btn);
+    li.append(name, row); ul.append(li);
+  });
+}
 
 async function loadAlerts() {
   const card = $('alertCard');
