@@ -124,6 +124,11 @@ li select{width:auto;max-width:55%;padding:8px}
       <p class="sub" style="margin:14px 0 0" data-i="noteListTitle"></p>
       <ul id="noteList"></ul>
     </details>
+    <div class="card" id="missCard" hidden>
+      <strong style="color:var(--bad)" data-i="missTitle"></strong>
+      <p class="sub" style="margin:6px 0 0" data-i="missHint"></p>
+      <ul id="missList"></ul>
+    </div>
     <div class="card" id="alertCard" hidden>
       <strong style="color:var(--bad)" data-i="alertTitle"></strong>
       <ul id="alerts"></ul>
@@ -235,6 +240,8 @@ const T = {
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
     noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
+    missTitle: '缺卡提醒（近 7 天）', missHint: '没打卡又没写说明的会列在这里。休息日和已写说明的不算。', allMiss: '全天未打卡',
+    noRest: '无固定休息日', restDay: '休息日', checkMiss: '检查缺卡',
     staffTitle: '员工名单：修改姓名（管理员）', staffHint: '改好名字后点保存。登录用的邮箱不变，只是显示的名字变了。', active: '在职', saveShort: '保存', nameEmpty: '请填写姓名', noDup: '工号重复，请换一个'
   },
   id: {
@@ -264,6 +271,8 @@ const T = {
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
     noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
+    missTitle: 'Peringatan belum absen (7 hari)', missHint: 'Yang belum absen dan tanpa alasan tercantum di sini. Hari libur dan yang sudah ada alasan tidak dihitung.', allMiss: 'Seharian tidak absen',
+    noRest: 'Tanpa hari libur tetap', restDay: 'Hari libur', checkMiss: 'Cek absen terlewat',
     staffTitle: 'Daftar karyawan: ubah nama (Admin)', staffHint: 'Ubah nama lalu simpan. Email login tetap sama, hanya nama tampilan yang berubah.', active: 'Aktif', saveShort: 'Simpan', nameEmpty: 'Isi nama', noDup: 'Nomor karyawan sudah dipakai'
   }
 };
@@ -598,7 +607,7 @@ $('noteBtn').onclick = async () => {
 };
 
 async function loadStaff() {
-  const {data: staff, error} = await sb.from('profiles').select('id,full_name,employee_no,active').eq('role', 'employee').order('employee_no');
+  const {data: staff, error} = await sb.from('profiles').select('id,full_name,employee_no,active,rest_day,check_missing').eq('role', 'employee').order('employee_no');
   const ul = $('staffEdit'); ul.textContent = '';
   if (error) { $('smsg').textContent = error.message; return; }
   (staff || []).forEach(p => {
@@ -619,13 +628,76 @@ async function loadStaff() {
       loadToday(); loadLocations();
     };
     row.append(no, lb, btn);
-    li.append(name, row); ul.append(li);
+    const row2 = el('div', null, 'row'); row2.style.cssText = 'align-items:center;margin-top:8px;gap:8px';
+    const rl = el('span', t('restDay')); rl.style.flex = 'none';
+    const rs = document.createElement('select');
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = t('noRest'); rs.append(o0);
+    for (let i = 0; i < 7; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = wdName(i); rs.append(o); }
+    rs.value = p.rest_day == null ? '' : String(p.rest_day);
+    const lb2 = el('label', null, 'chk'); lb2.style.cssText = 'margin:0;flex:none';
+    const cc = document.createElement('input'); cc.type = 'checkbox'; cc.checked = p.check_missing !== false;
+    lb2.append(cc, document.createTextNode(t('checkMiss')));
+    row2.append(rl, rs, lb2);
+    btn.onclick = async () => {
+      const out = $('smsg'); out.style.color = '';
+      if (!name.value.trim()) { out.textContent = t('nameEmpty'); return; }
+      const {error: ue} = await sb.rpc('update_employee', {p_user: p.id, p_name: name.value, p_no: no.value, p_active: cb.checked});
+      if (ue) { out.textContent = /duplicate/i.test(ue.message) ? t('noDup') : ue.message; return; }
+      const {error: pe} = await sb.rpc('set_employee_plan', {p_user: p.id, p_rest: rs.value === '' ? null : Number(rs.value), p_check: cc.checked});
+      if (pe) { out.textContent = pe.message; return; }
+      out.style.color = 'var(--ok)'; out.textContent = t('saved');
+      loadToday(); loadLocations();
+    };
+    li.append(name, row, row2); ul.append(li);
+  });
+}
+
+function wdName(i) {
+  const f = loc => new Date(Date.UTC(2024, 0, 7 + i)).toLocaleDateString(loc, {weekday: 'long', timeZone: 'UTC'});
+  return lang === 'both' ? f('zh-CN') + ' / ' + f('id-ID') : f(lang === 'id' ? 'id-ID' : 'zh-CN');
+}
+
+async function loadMissing() {
+  const card = $('missCard');
+  if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  const dAgo = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const from = dAgo(6), todayS = today();
+  const {data: ps} = await sb.from('profiles').select('id,full_name,active,created_at,rest_day,check_missing').eq('role', 'employee');
+  const {data: rows} = await sb.from('attendance').select('user_id,kind,work_date').gte('work_date', from);
+  const {data: nts} = await sb.from('attendance_notes').select('user_id,work_date,kind').gte('work_date', from);
+  const have = {}, noted = {};
+  (rows || []).forEach(r => { const k = SLOT[r.kind]; if (!k) return; (have[r.user_id + '|' + r.work_date] || (have[r.user_id + '|' + r.work_date] = new Set())).add(k); });
+  (nts || []).forEach(n => { (noted[n.user_id + '|' + n.work_date] || (noted[n.user_id + '|' + n.work_date] = new Set())).add(n.kind); });
+  const hhmm = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
+  const nowMin = hhmm[0] * 60 + hhmm[1];
+  const DUE = {am_in: 510, am_out: 750, pm_in: 870, pm_out: 1110};
+  const items = [];
+  for (let n = 0; n <= 6; n++) {
+    const ds = dAgo(n);
+    const wd = new Date(ds + 'T00:00:00Z').getUTCDay();
+    (ps || []).forEach(p => {
+      if (!p.active || p.check_missing === false) return;
+      if (ds < new Date(p.created_at).toLocaleDateString('en-CA', {timeZone: tz})) return;
+      if (p.rest_day != null && Number(p.rest_day) === wd) return;
+      const h = have[p.id + '|' + ds] || new Set(), nt = noted[p.id + '|' + ds] || new Set();
+      if (nt.has('other')) return;
+      const miss = KIND_LIST.filter(k => !h.has(k) && !nt.has(k) && (ds < todayS || nowMin >= DUE[k]));
+      if (miss.length) items.push({ds: ds, name: p.full_name, miss: miss});
+    });
+  }
+  const ul = $('missList'); ul.textContent = '';
+  card.hidden = !items.length;
+  items.forEach(it => {
+    const li = document.createElement('li');
+    li.textContent = it.ds.slice(5) + ' ' + it.name + ': ' + (it.miss.length === 4 ? t('allMiss') : it.miss.map(kindName).join(', '));
+    ul.append(li);
   });
 }
 
 async function loadAlerts() {
   const card = $('alertCard');
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  loadMissing();
   const d = new Date(Date.now() - 6 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
   const {data: rows} = await sb.from('attendance')
     .select('user_id,kind,flag,work_date,created_at')
