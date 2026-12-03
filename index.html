@@ -43,6 +43,11 @@ li a{color:var(--ac);cursor:pointer;text-decoration:underline}
 li select{width:auto;max-width:55%;padding:8px}
 .chk{display:inline-flex;align-items:center;gap:6px;margin:6px 14px 0 0;color:var(--tx);font-size:15px}
 .chk input{width:auto}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
+.cal .wh{text-align:center;font-size:12px;color:var(--mu);line-height:1.2}
+.dayb{padding:10px 0;background:var(--bg);color:var(--tx);border:1px solid var(--bd);font-weight:600;border-radius:8px}
+.dayb.rest{background:var(--bad);color:var(--on);border-color:var(--bad)}
+.dayb.today{outline:2px solid var(--ac)}
 #reportWrap{background:#fff;color:#000;border-radius:14px;padding:12px;margin-bottom:14px;overflow-x:auto}
 #reportWrap table{width:100%;border-collapse:collapse;font-size:13px}
 #reportWrap th,#reportWrap td{border:1px solid #999;padding:3px 5px;text-align:center}
@@ -138,6 +143,17 @@ li select{width:auto;max-width:55%;padding:8px}
       <p class="sub" style="margin:8px 0" data-i="staffHint"></p>
       <ul id="staffEdit"></ul>
       <p id="smsg" class="err"></p>
+    </details>
+    <details class="card" id="restCard" hidden>
+      <summary data-i="restTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="restHint"></p>
+      <label for="rEmp" data-i="restEmp"></label>
+      <select id="rEmp"></select>
+      <label for="rsMonth" data-i="repMonth"></label>
+      <input id="rsMonth" type="month">
+      <div id="restGrid" class="cal"></div>
+      <p id="rsCount" class="sub" style="margin:10px 0 0"></p>
+      <p id="rsmsg" class="err"></p>
     </details>
     <details class="card" id="locCard" hidden>
       <summary data-i="locTitle"></summary>
@@ -240,6 +256,8 @@ const T = {
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
     noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
+    restTitle: '休息日安排（管理员）', restHint: '选员工和月份，点日期变红就是休息日，再点一次取消。每个月可以不一样。', restEmp: '员工',
+    restCount: n => '本月已排休息 ' + n + ' 天', restTag: '休息', sumRest: '休息天数',
     missTitle: '缺卡提醒（近 7 天）', missHint: '没打卡又没写说明的会列在这里。休息日和已写说明的不算。', allMiss: '全天未打卡',
     noRest: '无固定休息日', restDay: '休息日', checkMiss: '检查缺卡',
     staffTitle: '员工名单：修改姓名（管理员）', staffHint: '改好名字后点保存。登录用的邮箱不变，只是显示的名字变了。', active: '在职', saveShort: '保存', nameEmpty: '请填写姓名', noDup: '工号重复，请换一个'
@@ -271,6 +289,8 @@ const T = {
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
     noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
+    restTitle: 'Jadwal libur (Admin)', restHint: 'Pilih karyawan dan bulan, ketuk tanggal hingga merah = libur, ketuk lagi untuk batal. Bisa berbeda tiap bulan.', restEmp: 'Karyawan',
+    restCount: n => 'Libur bulan ini: ' + n + ' hari', restTag: 'Libur', sumRest: 'Hari libur',
     missTitle: 'Peringatan belum absen (7 hari)', missHint: 'Yang belum absen dan tanpa alasan tercantum di sini. Hari libur dan yang sudah ada alasan tidak dihitung.', allMiss: 'Seharian tidak absen',
     noRest: 'Tanpa hari libur tetap', restDay: 'Hari libur', checkMiss: 'Cek absen terlewat',
     staffTitle: 'Daftar karyawan: ubah nama (Admin)', staffHint: 'Ubah nama lalu simpan. Email login tetap sama, hanya nama tampilan yang berubah.', active: 'Aktif', saveShort: 'Simpan', nameEmpty: 'Isi nama', noDup: 'Nomor karyawan sudah dipakai'
@@ -384,6 +404,8 @@ async function loadLocations() {
   $('cleanCard').hidden = !(me && me.role === 'admin');
   $('repCard').hidden = !(me && me.role === 'admin');
   $('staffCard').hidden = !(me && me.role === 'admin');
+  $('restCard').hidden = !(me && me.role === 'admin');
+  if (!$('rsMonth').value) $('rsMonth').value = today().slice(0, 7);
   if (!$('rMonth').value) $('rMonth').value = today().slice(0, 7);
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   card.hidden = false;
@@ -436,7 +458,7 @@ async function loadLocations() {
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SLOT = {am_in: 'am_in', am_out: 'am_out', pm_in: 'pm_in', pm_out: 'pm_out', in: 'am_in', out: 'pm_out'};
 
-function empBlock(p, byDay, noteDay, y, m, days) {
+function empBlock(p, byDay, noteDay, restSet, y, m, days) {
   const mm = String(m).padStart(2, '0');
   const box = el('section', null, 'rp');
   box.append(el('h2', t('repDoc') + ' · ' + y + '-' + mm));
@@ -445,7 +467,7 @@ function empBlock(p, byDay, noteDay, y, m, days) {
   const hr = el('tr');
   [t('colDate'), kindName('am_in'), kindName('am_out'), kindName('pm_in'), kindName('pm_out'), t('colNote')].forEach(h => hr.append(el('th', h)));
   tb.append(hr);
-  let present = 0, late = 0, early = 0, inc = 0;
+  let present = 0, late = 0, early = 0, inc = 0, restN = 0;
   for (let d = 1; d <= days; d++) {
     const rec = byDay[y + '-' + mm + '-' + String(d).padStart(2, '0')] || {};
     const tr = el('tr');
@@ -464,12 +486,13 @@ function empBlock(p, byDay, noteDay, y, m, days) {
     });
     const cnt = KIND_LIST.filter(k => rec[k]).length;
     if (cnt) { present++; if (cnt < 4) inc++; }
+    if (restSet.has(y + '-' + mm + '-' + String(d).padStart(2, '0'))) { notes.push(t('restTag')); restN++; }
     (noteDay[y + '-' + mm + '-' + String(d).padStart(2, '0')] || []).forEach(n => notes.push((n.kind === 'other' ? t('kindOther') : kindName(n.kind)) + ': ' + n.note));
     tr.append(el('td', notes.join('; ')));
     tb.append(tr);
   }
   box.append(tb);
-  box.append(el('p', t('sumDays') + ': ' + present + '    ' + t('sumLate') + ': ' + late + '    ' + t('sumEarly') + ': ' + early + '    ' + t('sumInc') + ': ' + inc, 'rpsum'));
+  box.append(el('p', t('sumDays') + ': ' + present + '    ' + t('sumLate') + ': ' + late + '    ' + t('sumEarly') + ': ' + early + '    ' + t('sumInc') + ': ' + inc + '    ' + t('sumRest') + ': ' + restN, 'rpsum'));
   box.append(el('p', t('sign'), 'rpsign'));
   box.append(el('p', t('printedAt') + ': ' + new Date().toLocaleString('en-GB', {timeZone: tz}) + ' WIB', 'rpfoot'));
   return box;
@@ -502,6 +525,10 @@ async function buildReport() {
       const u = nby[n.user_id] || (nby[n.user_id] = {});
       (u[n.work_date] || (u[n.work_date] = [])).push(n);
     });
+    const {data: rds, error: re2} = await sb.from('rest_days').select('user_id,rest_date').gte('rest_date', from).lte('rest_date', to);
+    if (re2) throw re2;
+    const rby = {};
+    (rds || []).forEach(r => { (rby[r.user_id] || (rby[r.user_id] = new Set())).add(r.rest_date); });
     const by = {};
     rows.forEach(r => {
       const k = SLOT[r.kind]; if (!k) return;
@@ -514,7 +541,7 @@ async function buildReport() {
       (by[p.id] || (p.role === 'employee' && p.active)));
     wrap.textContent = '';
     if (!list.length) { wrap.hidden = true; out.textContent = t('noMatch'); return false; }
-    list.forEach(p => wrap.append(empBlock(p, by[p.id] || {}, nby[p.id] || {}, y, m, days)));
+    list.forEach(p => wrap.append(empBlock(p, by[p.id] || {}, nby[p.id] || {}, rby[p.id] || new Set(), y, m, days)));
     wrap.hidden = false;
     out.style.color = 'var(--ok)'; out.textContent = t('repCount', list.length);
     return true;
@@ -607,7 +634,7 @@ $('noteBtn').onclick = async () => {
 };
 
 async function loadStaff() {
-  const {data: staff, error} = await sb.from('profiles').select('id,full_name,employee_no,active,rest_day,check_missing').eq('role', 'employee').order('employee_no');
+  const {data: staff, error} = await sb.from('profiles').select('id,full_name,employee_no,active,check_missing').eq('role', 'employee').order('employee_no');
   const ul = $('staffEdit'); ul.textContent = '';
   if (error) { $('smsg').textContent = error.message; return; }
   (staff || []).forEach(p => {
@@ -629,28 +656,70 @@ async function loadStaff() {
     };
     row.append(no, lb, btn);
     const row2 = el('div', null, 'row'); row2.style.cssText = 'align-items:center;margin-top:8px;gap:8px';
-    const rl = el('span', t('restDay')); rl.style.flex = 'none';
-    const rs = document.createElement('select');
-    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = t('noRest'); rs.append(o0);
-    for (let i = 0; i < 7; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = wdName(i); rs.append(o); }
-    rs.value = p.rest_day == null ? '' : String(p.rest_day);
     const lb2 = el('label', null, 'chk'); lb2.style.cssText = 'margin:0;flex:none';
     const cc = document.createElement('input'); cc.type = 'checkbox'; cc.checked = p.check_missing !== false;
     lb2.append(cc, document.createTextNode(t('checkMiss')));
-    row2.append(rl, rs, lb2);
+    row2.append(lb2);
     btn.onclick = async () => {
       const out = $('smsg'); out.style.color = '';
       if (!name.value.trim()) { out.textContent = t('nameEmpty'); return; }
       const {error: ue} = await sb.rpc('update_employee', {p_user: p.id, p_name: name.value, p_no: no.value, p_active: cb.checked});
       if (ue) { out.textContent = /duplicate/i.test(ue.message) ? t('noDup') : ue.message; return; }
-      const {error: pe} = await sb.rpc('set_employee_plan', {p_user: p.id, p_rest: rs.value === '' ? null : Number(rs.value), p_check: cc.checked});
+      const {error: pe} = await sb.rpc('set_employee_check', {p_user: p.id, p_check: cc.checked});
       if (pe) { out.textContent = pe.message; return; }
       out.style.color = 'var(--ok)'; out.textContent = t('saved');
       loadToday(); loadLocations();
     };
     li.append(name, row, row2); ul.append(li);
   });
+  const rsel = $('rEmp'), cur = rsel.value;
+  rsel.textContent = '';
+  (staff || []).filter(p => p.active).forEach(p => {
+    const o = document.createElement('option'); o.value = p.id;
+    o.textContent = p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '');
+    rsel.append(o);
+  });
+  if (cur) rsel.value = cur;
+  drawRest();
 }
+
+function wdShort(i, loc) { return new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(loc, {weekday: 'short', timeZone: 'UTC'}); }
+
+async function drawRest() {
+  const uid = $('rEmp').value, mv = $('rsMonth').value, grid = $('restGrid');
+  grid.textContent = '';
+  if (!uid || !/^\d{4}-\d{2}$/.test(mv)) { $('rsCount').textContent = ''; return; }
+  const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7)), days = new Date(y, m, 0).getDate();
+  const {data, error} = await sb.from('rest_days').select('rest_date').eq('user_id', uid).gte('rest_date', mv + '-01').lte('rest_date', mv + '-' + String(days).padStart(2, '0'));
+  if (error) { $('rsmsg').textContent = error.message; return; }
+  const set = new Set((data || []).map(r => r.rest_date));
+  for (let i = 0; i < 7; i++) {
+    const wh = el('div', null, 'wh');
+    if (lang === 'both') { wh.append(wdShort(i, 'zh-CN'), document.createElement('br'), wdShort(i, 'id-ID')); }
+    else wh.textContent = wdShort(i, lang === 'id' ? 'id-ID' : 'zh-CN');
+    grid.append(wh);
+  }
+  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  for (let i = 0; i < first; i++) grid.append(el('div'));
+  const upd = () => { $('rsCount').textContent = t('restCount', grid.querySelectorAll('.rest').length); };
+  for (let d = 1; d <= days; d++) {
+    const ds = mv + '-' + String(d).padStart(2, '0');
+    const b = el('button', String(d), 'dayb' + (set.has(ds) ? ' rest' : '') + (ds === today() ? ' today' : ''));
+    b.onclick = async () => {
+      const on = b.classList.contains('rest');
+      const {error: e2} = on
+        ? await sb.from('rest_days').delete().eq('user_id', uid).eq('rest_date', ds)
+        : await sb.from('rest_days').insert({user_id: uid, rest_date: ds});
+      $('rsmsg').textContent = '';
+      if (e2) { $('rsmsg').textContent = e2.message; return; }
+      b.classList.toggle('rest'); upd(); loadMissing();
+    };
+    grid.append(b);
+  }
+  upd();
+}
+$('rEmp').onchange = drawRest;
+$('rsMonth').onchange = drawRest;
 
 function wdName(i) {
   const f = loc => new Date(Date.UTC(2024, 0, 7 + i)).toLocaleDateString(loc, {weekday: 'long', timeZone: 'UTC'});
@@ -662,9 +731,11 @@ async function loadMissing() {
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   const dAgo = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
   const from = dAgo(6), todayS = today();
-  const {data: ps} = await sb.from('profiles').select('id,full_name,active,created_at,rest_day,check_missing').eq('role', 'employee');
+  const {data: ps} = await sb.from('profiles').select('id,full_name,active,created_at,check_missing').eq('role', 'employee');
   const {data: rows} = await sb.from('attendance').select('user_id,kind,work_date').gte('work_date', from);
   const {data: nts} = await sb.from('attendance_notes').select('user_id,work_date,kind').gte('work_date', from);
+  const {data: rds} = await sb.from('rest_days').select('user_id,rest_date').gte('rest_date', from).lte('rest_date', todayS);
+  const restSet = new Set((rds || []).map(r => r.user_id + '|' + r.rest_date));
   const have = {}, noted = {};
   (rows || []).forEach(r => { const k = SLOT[r.kind]; if (!k) return; (have[r.user_id + '|' + r.work_date] || (have[r.user_id + '|' + r.work_date] = new Set())).add(k); });
   (nts || []).forEach(n => { (noted[n.user_id + '|' + n.work_date] || (noted[n.user_id + '|' + n.work_date] = new Set())).add(n.kind); });
@@ -674,11 +745,10 @@ async function loadMissing() {
   const items = [];
   for (let n = 0; n <= 6; n++) {
     const ds = dAgo(n);
-    const wd = new Date(ds + 'T00:00:00Z').getUTCDay();
     (ps || []).forEach(p => {
       if (!p.active || p.check_missing === false) return;
       if (ds < new Date(p.created_at).toLocaleDateString('en-CA', {timeZone: tz})) return;
-      if (p.rest_day != null && Number(p.rest_day) === wd) return;
+      if (restSet.has(p.id + '|' + ds)) return;
       const h = have[p.id + '|' + ds] || new Set(), nt = noted[p.id + '|' + ds] || new Set();
       if (nt.has('other')) return;
       const miss = KIND_LIST.filter(k => !h.has(k) && !nt.has(k) && (ds < todayS || nowMin >= DUE[k]));
