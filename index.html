@@ -100,6 +100,11 @@ div.dayb{text-align:center;cursor:default}
       </div>
     </div>
     <div class="card" id="restBanner" hidden></div>
+    <div class="card" id="msgCard" hidden style="border-color:var(--bad)">
+      <strong style="color:var(--bad)" data-i="msgTitle"></strong>
+      <ul id="msgList"></ul>
+      <button id="msgRead" style="margin-top:10px" data-i="msgRead"></button>
+    </div>
     <div class="card">
       <div class="clock" id="clk">--:--</div>
       <p class="sub" style="margin:4px 0 0" data-i="tz"></p>
@@ -153,6 +158,18 @@ div.dayb{text-align:center;cursor:default}
       <strong style="color:var(--bad)" data-i="alertTitle"></strong>
       <ul id="alerts"></ul>
     </div>
+    <details class="card" id="sendCard" hidden>
+      <summary data-i="sendTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="sendHint"></p>
+      <label for="mEmp" data-i="restEmp"></label>
+      <select id="mEmp"></select>
+      <label for="mText" data-i="msgText"></label>
+      <input id="mText" type="text" maxlength="300">
+      <button id="mSend" style="margin-top:12px" data-i="msgSend"></button>
+      <p id="mmsg" class="err"></p>
+      <p class="sub" style="margin:14px 0 0" data-i="msgSent"></p>
+      <ul id="sentList"></ul>
+    </details>
     <details class="card" id="staffCard" hidden>
       <summary data-i="staffTitle"></summary>
       <p class="sub" style="margin:8px 0" data-i="staffHint"></p>
@@ -271,6 +288,8 @@ const T = {
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
     noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
+    msgTitle: '管理员留言', msgRead: '我已阅读', sendTitle: '给员工留言（管理员）', sendHint: '只有收到留言的员工和你能看到，其他员工看不到。',
+    msgText: '留言内容', msgSend: '发送', msgSent: '已发送的留言', msgReadTag: '已读', msgUnreadTag: '未读', msgEmpty: '请填写留言内容', msgLeave: '留言',
     restTodayTitle: '休息安排', rtToday: '今天休息', rtTomorrow: '明天休息', noneRest: '无',
     restToday: '今天是你的休息日，不用打卡', myRestTitle: '我的休息日', myRestCount: n => '本月休息 ' + n + ' 天（红色）',
     restTitle: '休息日安排（管理员）', restHint: '选员工和月份，点日期变红就是休息日，再点一次取消。每个月可以不一样。', restEmp: '员工',
@@ -306,6 +325,8 @@ const T = {
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
     noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
+    msgTitle: 'Pesan dari admin', msgRead: 'Saya sudah baca', sendTitle: 'Kirim pesan ke karyawan (Admin)', sendHint: 'Hanya karyawan penerima dan Anda yang dapat melihat. Karyawan lain tidak.',
+    msgText: 'Isi pesan', msgSend: 'Kirim', msgSent: 'Pesan terkirim', msgReadTag: 'Dibaca', msgUnreadTag: 'Belum dibaca', msgEmpty: 'Isi pesan', msgLeave: 'Pesan',
     restTodayTitle: 'Jadwal libur', rtToday: 'Libur hari ini', rtTomorrow: 'Libur besok', noneRest: 'Tidak ada',
     restToday: 'Hari ini hari libur Anda, tidak perlu absen', myRestTitle: 'Hari libur saya', myRestCount: n => 'Libur bulan ini: ' + n + ' hari (merah)',
     restTitle: 'Jadwal libur (Admin)', restHint: 'Pilih karyawan dan bulan, ketuk tanggal hingga merah = libur, ketuk lagi untuk batal. Bisa berbeda tiap bulan.', restEmp: 'Karyawan',
@@ -335,7 +356,7 @@ function applyLang() {
   if (me) $('who').textContent = me.full_name + (me.role === 'admin' ? t('adminTag') : '');
   setBtns(busy);
   fillNoteKinds();
-  if (me) { loadToday(); loadLocations(); loadMyRest(); }
+  if (me) { loadToday(); loadLocations(); loadMyRest(); loadMyMsgs(); }
 }
 document.querySelectorAll('.lgbtn').forEach(b => b.onclick = () => {
   lang = lang === 'both' ? 'zh' : lang === 'zh' ? 'id' : 'both';
@@ -407,6 +428,7 @@ async function init() {
   loadToday();
   loadLocations();
   loadMyRest();
+  loadMyMsgs();
 }
 
 function setBtns(off) {
@@ -426,6 +448,7 @@ async function loadLocations() {
   $('repCard').hidden = !(me && me.role === 'admin');
   $('staffCard').hidden = !(me && me.role === 'admin');
   $('restCard').hidden = !(me && me.role === 'admin');
+  $('sendCard').hidden = !(me && me.role === 'admin');
   if (!$('rsMonth').value) $('rsMonth').value = today().slice(0, 7);
   if (!$('rMonth').value) $('rMonth').value = today().slice(0, 7);
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
@@ -701,7 +724,16 @@ async function loadStaff() {
     rsel.append(o);
   });
   if (cur) rsel.value = cur;
+  const msel = $('mEmp'), mcur = msel.value;
+  msel.textContent = '';
+  (staff || []).filter(p => p.active).forEach(p => {
+    const o = document.createElement('option'); o.value = p.id;
+    o.textContent = p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '');
+    msel.append(o);
+  });
+  if (mcur) msel.value = mcur;
   drawRest();
+  loadSent();
 }
 
 function wdShort(i, loc) { return new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(loc, {weekday: 'short', timeZone: 'UTC'}); }
@@ -832,6 +864,46 @@ async function loadRestToday() {
   card.hidden = false;
 }
 
+async function loadMyMsgs() {
+  if (!me || me.role === 'admin') { $('msgCard').hidden = true; return; }
+  const {data} = await sb.from('admin_messages').select('id,body,created_at,read_at').eq('user_id', me.id).order('created_at', {ascending: false}).limit(10);
+  const ul = $('msgList'); ul.textContent = '';
+  $('msgCard').hidden = !(data && data.length);
+  (data || []).forEach(m => {
+    const li = document.createElement('li'); li.style.display = 'block';
+    li.textContent = new Date(m.created_at).toLocaleDateString('en-CA', {timeZone: tz}).slice(5) + ' ' + m.body;
+    if (!m.read_at) { li.style.color = 'var(--bad)'; li.style.fontWeight = '700'; }
+    ul.append(li);
+  });
+  $('msgRead').hidden = !(data || []).some(m => !m.read_at);
+}
+$('msgRead').onclick = async () => { await sb.rpc('mark_messages_read'); loadMyMsgs(); };
+
+async function loadSent() {
+  if (!me || me.role !== 'admin') return;
+  const {data: rows} = await sb.from('admin_messages').select('id,user_id,body,created_at,read_at').order('created_at', {ascending: false}).limit(20);
+  const {data: ps} = await sb.from('profiles').select('id,full_name');
+  const names = Object.fromEntries((ps || []).map(p => [p.id, p.full_name]));
+  const ul = $('sentList'); ul.textContent = '';
+  (rows || []).forEach(m => {
+    const li = document.createElement('li');
+    const sp = document.createElement('span');
+    sp.textContent = new Date(m.created_at).toLocaleDateString('en-CA', {timeZone: tz}).slice(5) + ' ' + (names[m.user_id] || t('staff')) + ' [' + t(m.read_at ? 'msgReadTag' : 'msgUnreadTag') + ']: ' + m.body;
+    const a = document.createElement('a'); a.textContent = t('del'); a.tabIndex = 0;
+    a.onclick = async () => { await sb.from('admin_messages').delete().eq('id', m.id); loadSent(); };
+    li.append(sp, a); ul.append(li);
+  });
+}
+$('mSend').onclick = async () => {
+  const out = $('mmsg'); out.style.color = '';
+  const body = $('mText').value.trim(), uid = $('mEmp').value;
+  if (!body || !uid) { out.textContent = t('msgEmpty'); return; }
+  const {error} = await sb.from('admin_messages').insert({user_id: uid, body: body});
+  if (error) { out.textContent = error.message; return; }
+  $('mText').value = ''; out.style.color = 'var(--ok)'; out.textContent = t('saved');
+  loadSent();
+};
+
 async function loadAlerts() {
   const card = $('alertCard');
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
@@ -845,10 +917,24 @@ async function loadAlerts() {
   const names = Object.fromEntries((ps || []).map(p => [p.id, p.full_name]));
   const ul = $('alerts'); ul.textContent = '';
   card.hidden = !(rows && rows.length);
+  const cnt = {};
+  (rows || []).forEach(r => { const c = cnt[r.user_id] || (cnt[r.user_id] = {late: 0, early: 0}); c[r.flag] = (c[r.flag] || 0) + 1; });
+  Object.keys(cnt).sort((x, y) => cnt[y].late + cnt[y].early - cnt[x].late - cnt[x].early).forEach(uid => {
+    const li = document.createElement('li'); li.style.fontWeight = '700';
+    li.textContent = (names[uid] || t('staff')) + ': ' + t('sumLate') + ' ' + cnt[uid].late + ', ' + t('sumEarly') + ' ' + cnt[uid].early;
+    ul.append(li);
+  });
   (rows || []).forEach(r => {
     const li = document.createElement('li');
-    li.textContent = r.work_date.slice(5) + ' ' + (names[r.user_id] || t('staff')) + ' ' + kindName(r.kind) + ' ' + hm(r.created_at) + ' ' + flagName(r.flag);
-    ul.append(li);
+    const sp = document.createElement('span');
+    sp.textContent = r.work_date.slice(5) + ' ' + (names[r.user_id] || t('staff')) + ' ' + kindName(r.kind) + ' ' + hm(r.created_at) + ' ' + flagName(r.flag);
+    const a = document.createElement('a'); a.textContent = t('msgLeave'); a.tabIndex = 0;
+    a.onclick = () => {
+      $('sendCard').open = true; $('mEmp').value = r.user_id;
+      $('mText').value = r.work_date.slice(5) + ' ' + (KZ[r.kind] || r.kind) + (FZ[r.flag] || '') + '，请准时打卡。 / ' + (KI[r.kind] || r.kind) + ' ' + (FI[r.flag] || '') + ', mohon absen tepat waktu.';
+      $('sendCard').scrollIntoView({behavior: 'smooth'});
+    };
+    li.append(sp, a); ul.append(li);
   });
 }
 
