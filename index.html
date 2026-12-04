@@ -139,6 +139,11 @@ div.dayb{text-align:center;cursor:default}
       <div id="myGrid" class="cal"></div>
       <p id="myCount" class="sub" style="margin:10px 0 0"></p>
     </details>
+    <div class="card" id="restTodayCard" hidden>
+      <strong data-i="restTodayTitle"></strong>
+      <p id="rtToday" style="margin:8px 0 0"></p>
+      <p id="rtTomorrow" style="margin:4px 0 0"></p>
+    </div>
     <div class="card" id="missCard" hidden>
       <strong style="color:var(--bad)" data-i="missTitle"></strong>
       <p class="sub" style="margin:6px 0 0" data-i="missHint"></p>
@@ -266,6 +271,7 @@ const T = {
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
     noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
+    restTodayTitle: '休息安排', rtToday: '今天休息', rtTomorrow: '明天休息', noneRest: '无',
     restToday: '今天是你的休息日，不用打卡', myRestTitle: '我的休息日', myRestCount: n => '本月休息 ' + n + ' 天（红色）',
     restTitle: '休息日安排（管理员）', restHint: '选员工和月份，点日期变红就是休息日，再点一次取消。每个月可以不一样。', restEmp: '员工',
     restCount: n => '本月已排休息 ' + n + ' 天', restTag: '休息', sumRest: '休息天数',
@@ -300,6 +306,7 @@ const T = {
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
     noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
+    restTodayTitle: 'Jadwal libur', rtToday: 'Libur hari ini', rtTomorrow: 'Libur besok', noneRest: 'Tidak ada',
     restToday: 'Hari ini hari libur Anda, tidak perlu absen', myRestTitle: 'Hari libur saya', myRestCount: n => 'Libur bulan ini: ' + n + ' hari (merah)',
     restTitle: 'Jadwal libur (Admin)', restHint: 'Pilih karyawan dan bulan, ketuk tanggal hingga merah = libur, ketuk lagi untuk batal. Bisa berbeda tiap bulan.', restEmp: 'Karyawan',
     restCount: n => 'Libur bulan ini: ' + n + ' hari', restTag: 'Libur', sumRest: 'Hari libur',
@@ -726,7 +733,7 @@ async function drawRest() {
         : await sb.from('rest_days').insert({user_id: uid, rest_date: ds});
       $('rsmsg').textContent = '';
       if (e2) { $('rsmsg').textContent = e2.message; return; }
-      b.classList.toggle('rest'); upd(); loadMissing();
+      b.classList.toggle('rest'); upd(); loadMissing(); loadRestToday();
     };
     grid.append(b);
   }
@@ -811,10 +818,25 @@ async function drawMyRest() {
 }
 $('myMonth').onchange = drawMyRest;
 
+async function loadRestToday() {
+  const card = $('restTodayCard');
+  if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  const t0 = today();
+  const t1 = new Date(Date.now() + 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const {data: rows} = await sb.from('rest_days').select('user_id,rest_date').in('rest_date', [t0, t1]);
+  const {data: ps} = await sb.from('profiles').select('id,full_name,active').eq('role', 'employee');
+  const names = Object.fromEntries((ps || []).filter(p => p.active).map(p => [p.id, p.full_name]));
+  const pick = d => (rows || []).filter(r => r.rest_date === d && names[r.user_id]).map(r => names[r.user_id]).join(', ') || t('noneRest');
+  $('rtToday').textContent = t('rtToday') + ': ' + pick(t0);
+  $('rtTomorrow').textContent = t('rtTomorrow') + ': ' + pick(t1);
+  card.hidden = false;
+}
+
 async function loadAlerts() {
   const card = $('alertCard');
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   loadMissing();
+  loadRestToday();
   const d = new Date(Date.now() - 6 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
   const {data: rows} = await sb.from('attendance')
     .select('user_id,kind,flag,work_date,created_at')
