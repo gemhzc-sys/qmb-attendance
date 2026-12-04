@@ -48,6 +48,8 @@ li select{width:auto;max-width:55%;padding:8px}
 .dayb{padding:10px 0;background:var(--bg);color:var(--tx);border:1px solid var(--bd);font-weight:600;border-radius:8px}
 .dayb.rest{background:var(--bad);color:var(--on);border-color:var(--bad)}
 .dayb.today{outline:2px solid var(--ac)}
+div.dayb{text-align:center;cursor:default}
+#restBanner{border-color:var(--bad);color:var(--bad);font-weight:700}
 #reportWrap{background:#fff;color:#000;border-radius:14px;padding:12px;margin-bottom:14px;overflow-x:auto}
 #reportWrap table{width:100%;border-collapse:collapse;font-size:13px}
 #reportWrap th,#reportWrap td{border:1px solid #999;padding:3px 5px;text-align:center}
@@ -97,6 +99,7 @@ li select{width:auto;max-width:55%;padding:8px}
         <button class="ghost" id="logout" data-i="logout"></button>
       </div>
     </div>
+    <div class="card" id="restBanner" hidden></div>
     <div class="card">
       <div class="clock" id="clk">--:--</div>
       <p class="sub" style="margin:4px 0 0" data-i="tz"></p>
@@ -128,6 +131,13 @@ li select{width:auto;max-width:55%;padding:8px}
       <p id="nmsg" class="err"></p>
       <p class="sub" style="margin:14px 0 0" data-i="noteListTitle"></p>
       <ul id="noteList"></ul>
+    </details>
+    <details class="card" id="myRestCard" hidden>
+      <summary data-i="myRestTitle"></summary>
+      <label for="myMonth" data-i="repMonth"></label>
+      <input id="myMonth" type="month">
+      <div id="myGrid" class="cal"></div>
+      <p id="myCount" class="sub" style="margin:10px 0 0"></p>
     </details>
     <div class="card" id="missCard" hidden>
       <strong style="color:var(--bad)" data-i="missTitle"></strong>
@@ -256,6 +266,7 @@ const T = {
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
     noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
+    restToday: '今天是你的休息日，不用打卡', myRestTitle: '我的休息日', myRestCount: n => '本月休息 ' + n + ' 天（红色）',
     restTitle: '休息日安排（管理员）', restHint: '选员工和月份，点日期变红就是休息日，再点一次取消。每个月可以不一样。', restEmp: '员工',
     restCount: n => '本月已排休息 ' + n + ' 天', restTag: '休息', sumRest: '休息天数',
     missTitle: '缺卡提醒（近 7 天）', missHint: '没打卡又没写说明的会列在这里。休息日和已写说明的不算。', allMiss: '全天未打卡',
@@ -289,6 +300,7 @@ const T = {
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
     noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
+    restToday: 'Hari ini hari libur Anda, tidak perlu absen', myRestTitle: 'Hari libur saya', myRestCount: n => 'Libur bulan ini: ' + n + ' hari (merah)',
     restTitle: 'Jadwal libur (Admin)', restHint: 'Pilih karyawan dan bulan, ketuk tanggal hingga merah = libur, ketuk lagi untuk batal. Bisa berbeda tiap bulan.', restEmp: 'Karyawan',
     restCount: n => 'Libur bulan ini: ' + n + ' hari', restTag: 'Libur', sumRest: 'Hari libur',
     missTitle: 'Peringatan belum absen (7 hari)', missHint: 'Yang belum absen dan tanpa alasan tercantum di sini. Hari libur dan yang sudah ada alasan tidak dihitung.', allMiss: 'Seharian tidak absen',
@@ -316,7 +328,7 @@ function applyLang() {
   if (me) $('who').textContent = me.full_name + (me.role === 'admin' ? t('adminTag') : '');
   setBtns(busy);
   fillNoteKinds();
-  if (me) { loadToday(); loadLocations(); }
+  if (me) { loadToday(); loadLocations(); loadMyRest(); }
 }
 document.querySelectorAll('.lgbtn').forEach(b => b.onclick = () => {
   lang = lang === 'both' ? 'zh' : lang === 'zh' ? 'id' : 'both';
@@ -384,8 +396,10 @@ async function init() {
   const dAgo = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
   $('nDate').min = dAgo(2); $('nDate').max = today();
   if (!$('nDate').value) $('nDate').value = today();
+  if (!$('myMonth').value) $('myMonth').value = today().slice(0, 7);
   loadToday();
   loadLocations();
+  loadMyRest();
 }
 
 function setBtns(off) {
@@ -763,6 +777,39 @@ async function loadMissing() {
     ul.append(li);
   });
 }
+
+async function loadMyRest() {
+  if (!me) return;
+  const {data} = await sb.from('rest_days').select('rest_date').eq('user_id', me.id).eq('rest_date', today());
+  const b = $('restBanner');
+  b.hidden = !(data && data.length);
+  b.textContent = t('restToday');
+  $('myRestCard').hidden = me.role === 'admin';
+  if (me.role !== 'admin') drawMyRest();
+}
+
+async function drawMyRest() {
+  const mv = $('myMonth').value, grid = $('myGrid');
+  grid.textContent = '';
+  if (!me || !/^\d{4}-\d{2}$/.test(mv)) { $('myCount').textContent = ''; return; }
+  const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7)), days = new Date(y, m, 0).getDate();
+  const {data} = await sb.from('rest_days').select('rest_date').eq('user_id', me.id).gte('rest_date', mv + '-01').lte('rest_date', mv + '-' + String(days).padStart(2, '0'));
+  const set = new Set((data || []).map(r => r.rest_date));
+  for (let i = 0; i < 7; i++) {
+    const wh = el('div', null, 'wh');
+    if (lang === 'both') { wh.append(wdShort(i, 'zh-CN'), document.createElement('br'), wdShort(i, 'id-ID')); }
+    else wh.textContent = wdShort(i, lang === 'id' ? 'id-ID' : 'zh-CN');
+    grid.append(wh);
+  }
+  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  for (let i = 0; i < first; i++) grid.append(el('div'));
+  for (let d = 1; d <= days; d++) {
+    const ds = mv + '-' + String(d).padStart(2, '0');
+    grid.append(el('div', String(d), 'dayb' + (set.has(ds) ? ' rest' : '') + (ds === today() ? ' today' : '')));
+  }
+  $('myCount').textContent = t('myRestCount', set.size);
+}
+$('myMonth').onchange = drawMyRest;
 
 async function loadAlerts() {
   const card = $('alertCard');
