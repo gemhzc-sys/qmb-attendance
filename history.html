@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>历史异常记录 / Riwayat Anomali</title>
+<style>
+:root{--bg:#eef1ea;--card:#fbfcf8;--tx:#1b2a22;--mu:#5f6f66;--ac:#1f6f4a;--on:#fff;--bd:#cfd8cc;--bad:#a8261c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1511;--card:#18201b;--tx:#e8efe9;--mu:#8fa196;--ac:#4cc08a;--on:#08140d;--bd:#2b362e;--bad:#ff8b80}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans SC",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:0 0 8px}
+.sub{color:var(--mu);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:0 0 14px}
+label{display:block;font-size:14px;color:var(--mu);margin:12px 0 4px}
+input{width:100%;font:inherit;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px;width:100%;background:var(--ac);color:var(--on);cursor:pointer}
+button.ghost{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.row{display:flex;gap:10px;margin-top:12px}
+.row>*{flex:1}
+a{color:var(--ac)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--bd);padding:6px 4px;text-align:left}
+th{color:var(--mu);font-weight:600}
+td.n,th.n{text-align:center}
+.bad{color:var(--bad);font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li{padding:8px 0;border-top:1px solid var(--bd)}
+li:first-child{border-top:0}
+.err{color:var(--bad)}
+[hidden]{display:none!important}
+@media print{
+  body{background:#fff;color:#000}
+  .noprint{display:none!important}
+  .card{border:0;padding:0;margin:0 0 10px}
+  main{max-width:none;padding:0}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="noprint">
+    <h1>历史异常记录 / Riwayat Anomali</h1>
+    <p class="sub">迟到、早退、缺卡 / Terlambat, pulang awal, belum absen</p>
+    <p id="gate" class="err"></p>
+    <p><a href="./">← 回到打卡页 / Kembali ke halaman absen</a></p>
+  </div>
+
+  <div id="main" hidden>
+    <div class="card noprint">
+      <label for="mon">月份 / Bulan</label>
+      <input id="mon" type="month">
+      <label for="q">姓名或工号，留空 = 全部 / Nama atau no., kosong = semua</label>
+      <input id="q" type="text">
+      <div class="row">
+        <button id="go">查看 / Lihat</button>
+        <button class="ghost" id="csv">下载 CSV / Unduh CSV</button>
+        <button class="ghost" id="prn">打印 / Cetak</button>
+      </div>
+      <p id="info" class="sub" style="margin:10px 0 0"></p>
+    </div>
+
+    <div class="card" id="sumCard" hidden>
+      <h2 id="sumTitle"></h2>
+      <table id="sumTable"></table>
+    </div>
+    <div class="card" id="flagCard" hidden>
+      <h2>迟到 / 早退明细 / Rincian terlambat &amp; pulang awal</h2>
+      <ul id="flagList"></ul>
+    </div>
+    <div class="card" id="missCard" hidden>
+      <h2>缺卡明细 / Rincian belum absen</h2>
+      <ul id="missList"></ul>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient('https://ifuaodsfyrpsrpyewcwe.supabase.co', 'sb_publishable_Hep4tfjCqwoG_nAM9pllqg_0XVXsLVs');
+const $ = id => document.getElementById(id);
+const tz = 'Asia/Jakarta';
+const today = () => new Date().toLocaleDateString('en-CA', {timeZone: tz});
+const hm = d => new Date(d).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'});
+const KIND_LIST = ['am_in', 'am_out', 'pm_in', 'pm_out'];
+const KZ = {am_in: '上午上班', am_out: '上午下班', pm_in: '下午上班', pm_out: '下午下班', in: '上班', out: '下班'};
+const KI = {am_in: 'Masuk pagi', am_out: 'Pulang pagi', pm_in: 'Masuk siang', pm_out: 'Pulang sore', in: 'Masuk', out: 'Pulang'};
+const FZ = {late: '迟到', early: '早退'};
+const FI = {late: 'Terlambat', early: 'Pulang awal'};
+const SLOT = {am_in: 'am_in', am_out: 'am_out', pm_in: 'pm_in', pm_out: 'pm_out', in: 'am_in', out: 'pm_out'};
+const kn = k => (KZ[k] || k) + ' / ' + (KI[k] || k);
+const fn = f => (FZ[f] || f) + ' / ' + (FI[f] || f);
+let csvRows = [], csvMonth = '';
+
+async function gate() {
+  const {data: {session}} = await sb.auth.getSession();
+  if (!session) { $('gate').textContent = '请先在打卡页用管理员账号登录。 / Silakan login admin di halaman absen.'; return; }
+  const {data: p} = await sb.from('profiles').select('role,active').eq('id', session.user.id).maybeSingle();
+  if (!p || p.role !== 'admin' || !p.active) { $('gate').textContent = '只有管理员能查看。 / Hanya admin yang bisa melihat.'; return; }
+  $('main').hidden = false;
+  $('mon').value = today().slice(0, 7);
+}
+
+function cell(tag, text, cls) { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
+
+async function build() {
+  const mv = $('mon').value, info = $('info');
+  info.className = 'sub'; info.textContent = '…';
+  if (!/^\d{4}-\d{2}$/.test(mv)) { info.textContent = '请选择月份 / Pilih bulan'; return; }
+  const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7)), days = new Date(y, m, 0).getDate();
+  const from = mv + '-01', to = mv + '-' + String(days).padStart(2, '0');
+  const q = $('q').value.trim().toLowerCase();
+  try {
+    const {data: ps, error: pe} = await sb.from('profiles').select('id,full_name,employee_no,role,active,created_at,check_missing').eq('role', 'employee').order('employee_no');
+    if (pe) throw pe;
+    let rows = [];
+    for (let i = 0; i < 30; i++) {
+      const {data, error} = await sb.from('attendance').select('user_id,kind,flag,work_date,created_at').gte('work_date', from).lte('work_date', to).order('created_at').range(i * 1000, i * 1000 + 999);
+      if (error) throw error;
+      rows = rows.concat(data);
+      if (data.length < 1000) break;
+    }
+    const {data: nts, error: ne} = await sb.from('attendance_notes').select('user_id,work_date,kind').gte('work_date', from).lte('work_date', to);
+    if (ne) throw ne;
+    const {data: rds, error: re} = await sb.from('rest_days').select('user_id,rest_date').gte('rest_date', from).lte('rest_date', to);
+    if (re) throw re;
+
+    const match = p => !q || (p.full_name || '').toLowerCase().includes(q) || (p.employee_no || '').toLowerCase().includes(q);
+    const list = ps.filter(match);
+    const by = {}, noted = {}, rest = new Set((rds || []).map(r => r.user_id + '|' + r.rest_date));
+    rows.forEach(r => { const k = SLOT[r.kind]; if (!k) return; const key = r.user_id + '|' + r.work_date; (by[key] || (by[key] = new Set())).add(k); });
+    (nts || []).forEach(n => { const key = n.user_id + '|' + n.work_date; (noted[key] || (noted[key] = new Set())).add(n.kind); });
+
+    const stat = {}; list.forEach(p => { stat[p.id] = {late: 0, early: 0, slots: 0, mdays: 0}; });
+    const flagged = rows.filter(r => r.flag && stat[r.user_id]).sort((a, b) => (a.work_date < b.work_date ? 1 : a.work_date > b.work_date ? -1 : 0));
+    flagged.forEach(r => { stat[r.user_id][r.flag]++; });
+
+    const todayS = today();
+    const hh = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
+    const nowMin = hh[0] * 60 + hh[1];
+    const DUE = {am_in: 510, am_out: 750, pm_in: 870, pm_out: 1110};
+    const missing = [];
+    for (let d = days; d >= 1; d--) {
+      const ds = mv + '-' + String(d).padStart(2, '0');
+      if (ds > todayS) continue;
+      list.forEach(p => {
+        if (!p.active || p.check_missing === false) return;
+        if (ds < new Date(p.created_at).toLocaleDateString('en-CA', {timeZone: tz})) return;
+        const key = p.id + '|' + ds;
+        if (rest.has(key)) return;
+        const nt = noted[key] || new Set(); if (nt.has('other')) return;
+        const h = by[key] || new Set();
+        const miss = KIND_LIST.filter(k => !h.has(k) && !nt.has(k) && (ds < todayS || nowMin >= DUE[k]));
+        if (miss.length) { missing.push({ds: ds, p: p, miss: miss}); stat[p.id].slots += miss.length; stat[p.id].mdays++; }
+      });
+    }
+
+    // summary table
+    const tb = $('sumTable'); tb.textContent = '';
+    const hr = document.createElement('tr');
+    ['姓名 / Nama', '迟到 / Terlambat', '早退 / Pulang awal', '缺卡次数 / Kurang absen', '缺卡天数 / Hari'].forEach((h, i) => hr.append(cell('th', h, i ? 'n' : '')));
+    tb.append(hr);
+    list.forEach(p => {
+      const s = stat[p.id], tr = document.createElement('tr');
+      tr.append(cell('td', p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '')));
+      [s.late, s.early, s.slots, s.mdays].forEach(v => tr.append(cell('td', String(v), 'n' + (v ? ' bad' : ''))));
+      tb.append(tr);
+    });
+    $('sumTitle').textContent = '汇总 / Ringkasan ' + mv;
+    $('sumCard').hidden = false;
+
+    const fl = $('flagList'); fl.textContent = '';
+    const nameOf = Object.fromEntries(ps.map(p => [p.id, p.full_name]));
+    flagged.forEach(r => fl.append(cell('li', r.work_date.slice(5) + ' ' + nameOf[r.user_id] + ' · ' + kn(r.kind) + ' ' + hm(r.created_at) + ' · ' + fn(r.flag))));
+    $('flagCard').hidden = !flagged.length;
+
+    const ml = $('missList'); ml.textContent = '';
+    missing.forEach(x => ml.append(cell('li', x.ds.slice(5) + ' ' + x.p.full_name + ' · ' + (x.miss.length === 4 ? '全天未打卡 / Seharian tidak absen' : x.miss.map(kn).join(', ')))));
+    $('missCard').hidden = !missing.length;
+
+    csvMonth = mv;
+    csvRows = [['日期 Tanggal', '姓名 Nama', '工号 No', '类型 Jenis', '项目 Item', '时间 Waktu']];
+    flagged.forEach(r => csvRows.push([r.work_date, nameOf[r.user_id], (ps.find(p => p.id === r.user_id) || {}).employee_no || '', fn(r.flag), kn(r.kind), hm(r.created_at)]));
+    missing.forEach(x => x.miss.forEach(k => csvRows.push([x.ds, x.p.full_name, x.p.employee_no || '', '缺卡 / Belum absen', kn(k), ''])));
+    info.textContent = '迟到早退 ' + flagged.length + ' · 缺卡 ' + missing.reduce((a, x) => a + x.miss.length, 0) + ' (' + mv + ')';
+  } catch (e) {
+    info.className = 'err'; info.textContent = '失败 / Gagal: ' + e.message;
+  }
+}
+
+function download() {
+  if (!csvRows.length) return;
+  const cellv = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const text = '\ufeff' + csvRows.map(r => r.map(cellv).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: 'text/csv;charset=utf-8'}));
+  a.download = 'qmb-anomali-' + csvMonth + '.csv';
+  document.body.append(a); a.click(); a.remove();
+}
+
+$('go').onclick = build;
+$('csv').onclick = async () => { await build(); download(); };
+$('prn').onclick = async () => { await build(); window.print(); };
+gate();
+</script>
+</body>
+</html>

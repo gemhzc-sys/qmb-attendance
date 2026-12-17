@@ -142,6 +142,7 @@ div.dayb{text-align:center;cursor:default}
       <div id="myGrid" class="cal"></div>
       <p id="myCount" class="sub" style="margin:10px 0 0"></p>
     </details>
+    <div class="card" id="histCard" hidden><a id="histLink" href="history.html" data-i="histLink" style="color:var(--ac);font-weight:600"></a></div>
     <div class="card" id="restTodayCard" hidden>
       <strong data-i="restTodayTitle"></strong>
       <p id="rtToday" style="margin:8px 0 0"></p>
@@ -262,7 +263,7 @@ const T = {
   zh: {
     title: 'QMB 员工打卡', loginSub: '用公司给你的账号登录', email: '邮箱', password: '密码', login: '登录',
     loginBad: '登录失败：邮箱或密码不正确', loginFail: '登录失败：', logout: '退出', tz: '雅加达时间（WIB）',
-    pick: '点此拍自拍照', repick: '重新拍照', alertTitle: '迟到 / 早退提醒（近 7 天）', today: '今日记录',
+    pick: '点此拍自拍照', repick: '重新拍照', alertTitle: '今日迟到 / 早退提醒', today: '今日记录',
     chgPw: '修改密码', newPw: '新密码（至少 6 位）', savePw: '保存新密码', pwShort: '密码至少 6 位',
     pwFail: '修改失败：', pwOk: '密码已修改', adminTag: '（管理员）', other: 'Bahasa Indonesia',
     inactive: '账号未开通', noProfile: '此账号没有员工档案或已停用，请联系管理员。', staff: '员工',
@@ -294,14 +295,14 @@ const T = {
     restToday: '今天是你的休息日，不用打卡', myRestTitle: '我的休息日', myRestCount: n => '本月休息 ' + n + ' 天（红色）',
     restTitle: '休息日安排（管理员）', restHint: '选员工和月份，点日期变红就是休息日，再点一次取消。每个月可以不一样。', restEmp: '员工',
     restCount: n => '本月已排休息 ' + n + ' 天', restTag: '休息', sumRest: '休息天数',
-    missTitle: '缺卡提醒（近 7 天）', missHint: '没打卡又没写说明的会列在这里。休息日和已写说明的不算。', allMiss: '全天未打卡',
+    missTitle: '今日缺卡提醒', histLink: '历史异常记录（迟到 / 早退 / 缺卡）→', missHint: '没打卡又没写说明的会列在这里。休息日和已写说明的不算。', allMiss: '全天未打卡',
     noRest: '无固定休息日', restDay: '休息日', checkMiss: '检查缺卡',
     staffTitle: '员工名单：修改姓名（管理员）', staffHint: '改好名字后点保存。登录用的邮箱不变，只是显示的名字变了。', active: '在职', saveShort: '保存', nameEmpty: '请填写姓名', noDup: '工号重复，请换一个'
   },
   id: {
     title: 'Absensi Karyawan QMB', loginSub: 'Masuk dengan akun dari perusahaan', email: 'Email', password: 'Kata sandi', login: 'Masuk',
     loginBad: 'Gagal masuk: email atau kata sandi salah', loginFail: 'Gagal masuk: ', logout: 'Keluar', tz: 'Waktu Jakarta (WIB)',
-    pick: 'Ketuk untuk ambil selfie', repick: 'Ambil ulang', alertTitle: 'Peringatan terlambat / pulang awal (7 hari)', today: 'Catatan hari ini',
+    pick: 'Ketuk untuk ambil selfie', repick: 'Ambil ulang', alertTitle: 'Peringatan terlambat / pulang awal hari ini', today: 'Catatan hari ini',
     chgPw: 'Ubah kata sandi', newPw: 'Kata sandi baru (min. 6 karakter)', savePw: 'Simpan kata sandi', pwShort: 'Kata sandi minimal 6 karakter',
     pwFail: 'Gagal mengubah: ', pwOk: 'Kata sandi berhasil diubah', adminTag: ' (Admin)', other: '中文',
     inactive: 'Akun belum aktif', noProfile: 'Akun ini tidak punya profil karyawan atau sudah dinonaktifkan. Hubungi admin.', staff: 'Karyawan',
@@ -333,7 +334,7 @@ const T = {
     restToday: 'Hari ini hari libur Anda, tidak perlu absen', myRestTitle: 'Hari libur saya', myRestCount: n => 'Libur bulan ini: ' + n + ' hari (merah)',
     restTitle: 'Jadwal libur (Admin)', restHint: 'Pilih karyawan dan bulan, ketuk tanggal hingga merah = libur, ketuk lagi untuk batal. Bisa berbeda tiap bulan.', restEmp: 'Karyawan',
     restCount: n => 'Libur bulan ini: ' + n + ' hari', restTag: 'Libur', sumRest: 'Hari libur',
-    missTitle: 'Peringatan belum absen (7 hari)', missHint: 'Yang belum absen dan tanpa alasan tercantum di sini. Hari libur dan yang sudah ada alasan tidak dihitung.', allMiss: 'Seharian tidak absen',
+    missTitle: 'Peringatan belum absen hari ini', histLink: 'Riwayat anomali (terlambat / pulang awal / belum absen) →', missHint: 'Yang belum absen dan tanpa alasan tercantum di sini. Hari libur dan yang sudah ada alasan tidak dihitung.', allMiss: 'Seharian tidak absen',
     noRest: 'Tanpa hari libur tetap', restDay: 'Hari libur', checkMiss: 'Cek absen terlewat',
     staffTitle: 'Daftar karyawan: ubah nama (Admin)', staffHint: 'Ubah nama lalu simpan. Email login tetap sama, hanya nama tampilan yang berubah.', active: 'Aktif', saveShort: 'Simpan', nameEmpty: 'Isi nama', noDup: 'Nomor karyawan sudah dipakai'
   }
@@ -453,6 +454,7 @@ async function loadLocations() {
   $('staffCard').hidden = !(me && me.role === 'admin');
   $('restCard').hidden = !(me && me.role === 'admin');
   $('sendCard').hidden = !(me && me.role === 'admin');
+  $('histCard').hidden = !(me && me.role === 'admin');
   if (!$('rsMonth').value) $('rsMonth').value = today().slice(0, 7);
   if (!$('rMonth').value) $('rMonth').value = today().slice(0, 7);
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
@@ -787,7 +789,7 @@ async function loadMissing() {
   const card = $('missCard');
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   const dAgo = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
-  const from = dAgo(6), todayS = today();
+  const from = dAgo(0), todayS = today();
   const {data: ps} = await sb.from('profiles').select('id,full_name,active,created_at,check_missing').eq('role', 'employee');
   const {data: rows} = await sb.from('attendance').select('user_id,kind,work_date').gte('work_date', from);
   const {data: nts} = await sb.from('attendance_notes').select('user_id,work_date,kind').gte('work_date', from);
@@ -800,7 +802,7 @@ async function loadMissing() {
   const nowMin = hhmm[0] * 60 + hhmm[1];
   const DUE = {am_in: 510, am_out: 750, pm_in: 870, pm_out: 1110};
   const items = [];
-  for (let n = 0; n <= 6; n++) {
+  for (let n = 0; n <= 0; n++) {
     const ds = dAgo(n);
     (ps || []).forEach(p => {
       if (!p.active || p.check_missing === false) return;
@@ -913,7 +915,7 @@ async function loadAlerts() {
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   loadMissing();
   loadRestToday();
-  const d = new Date(Date.now() - 6 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const d = today();
   const {data: rows} = await sb.from('attendance')
     .select('user_id,kind,flag,work_date,created_at')
     .not('flag', 'is', null).gte('work_date', d).order('created_at', {ascending: false});
