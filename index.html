@@ -119,6 +119,7 @@ div.dayb{text-align:center;cursor:default}
         <button id="b_pm_in"></button>
         <button id="b_pm_out"></button>
       </div>
+      <p class="sub" style="margin:8px 0 0;font-size:13px" data-i="windowHint"></p>
       <p id="msg"></p>
     </div>
     <details class="card" id="noteCard">
@@ -287,6 +288,7 @@ const T = {
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
     noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
+    windowHint: '打卡时间：上午下班须在 11:45 前；下午上班须在 13:15 起。', tooLate: '上午下班只能在 11:45 之前打卡，现在已经过了', tooEarly: '下午上班要 13:15 以后才能打卡',
     camOpen: '打开相机拍照', camSnap: '拍照', camDenied: '无法打开相机，请在浏览器里允许相机权限', faceChecking: '正在检查人脸…',
     faceNone: '没有检测到人脸，请正对镜头，拍你自己的脸', faceMany: '照片里只能有一个人', faceSmall: '脸太小，请靠近一点', faceLoadFail: '人脸检测没能加载，请检查网络后重新拍照',
     msgTitle: '管理员留言', msgRead: '我已阅读', sendTitle: '给员工留言（管理员）', sendHint: '只有收到留言的员工和你能看到，其他员工看不到。',
@@ -326,6 +328,7 @@ const T = {
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
     noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
+    windowHint: 'Jam absen: pulang pagi paling lambat 11:45; masuk siang mulai 13:15.', tooLate: 'Absen pulang pagi hanya sampai 11:45, waktu sudah lewat', tooEarly: 'Absen masuk siang baru bisa mulai 13:15',
     camOpen: 'Buka kamera', camSnap: 'Ambil foto', camDenied: 'Kamera tidak bisa dibuka, izinkan akses kamera di browser', faceChecking: 'Memeriksa wajah…',
     faceNone: 'Wajah tidak terdeteksi, hadapkan wajah Anda ke kamera', faceMany: 'Hanya boleh satu orang dalam foto', faceSmall: 'Wajah terlalu kecil, dekatkan kamera', faceLoadFail: 'Deteksi wajah gagal dimuat, periksa jaringan lalu foto ulang',
     msgTitle: 'Pesan dari admin', msgRead: 'Saya sudah baca', sendTitle: 'Kirim pesan ke karyawan (Admin)', sendHint: 'Hanya karyawan penerima dan Anda yang dapat melihat. Karyawan lain tidak.',
@@ -800,7 +803,7 @@ async function loadMissing() {
   (nts || []).forEach(n => { (noted[n.user_id + '|' + n.work_date] || (noted[n.user_id + '|' + n.work_date] = new Set())).add(n.kind); });
   const hhmm = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
   const nowMin = hhmm[0] * 60 + hhmm[1];
-  const DUE = {am_in: 510, am_out: 750, pm_in: 870, pm_out: 1110};
+  const DUE = {am_in: 510, am_out: 706, pm_in: 870, pm_out: 1110};
   const items = [];
   for (let n = 0; n <= 0; n++) {
     const ds = dAgo(n);
@@ -1070,6 +1073,8 @@ function friendly(e) {
   if (/Session replaced/i.test(m)) { leave(t('kicked')); return t('kickedShort'); }
   if (/duplicate key/i.test(m)) return t('dup');
   if (/Invalid attendance type/i.test(m)) return t('oldVer');
+  if (/Too late/i.test(m)) return t('tooLate');
+  if (/Too early/i.test(m)) return t('tooEarly');
   if (/Outside allowed radius/i.test(m)) return t('outside');
   if (/accuracy too low/i.test(m)) return t('lowAcc');
   return m;
@@ -1079,6 +1084,10 @@ async function punch(kind) {
   if (busy || !me) return;
   busy = true; setBtns(true);
   try {
+    const hh = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
+    const nm = hh[0] * 60 + hh[1];
+    if (kind === 'am_out' && nm >= 706) throw new Error(t('tooLate'));
+    if (kind === 'pm_in' && nm < 795) throw new Error(t('tooEarly'));
     if (!photo) throw new Error(t('needPhoto'));
     msg(t('locating'));
     const c = await gps();
