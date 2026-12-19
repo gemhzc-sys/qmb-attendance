@@ -288,8 +288,9 @@ const T = {
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
     noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
-    windowHint: '打卡时间：上午上班须在 7:45 前；上午下班须在 11:45 前；下午上班须在 13:15 到 13:45 之间。', tooLate: '上午下班只能在 11:45 之前打卡，现在已经过了', tooEarly: '下午上班要 13:15 以后才能打卡',
-    tooLateAmIn: '上午上班只能在 7:45 之前打卡，现在已经过了', tooLatePmIn: '下午上班只能在 13:15 到 13:45 之间打卡，现在已经过了',
+    windowHint: '规则：上午 7:30 上班，7:30–7:45 迟到，超过 7:45 旷工。11:30 午休，超过 11:45 视为早退。下午 13:15–13:30 正常上班，13:30–13:45 迟到，超过 13:45 旷工。', tooLate: '已超过 11:45，视为早退，无法打卡', tooEarly: '下午上班 13:15 才能开始打卡（13:15–13:30 为正常上班）',
+    tooLateAmIn: '已超过 7:45，视为旷工，无法打卡，请联系管理员', tooLatePmIn: '已超过 13:45，视为旷工，无法打卡，请联系管理员',
+    absentTag: '旷工', missTag: '缺卡', allAbsent: '全天旷工',
     camOpen: '打开相机拍照', camSnap: '拍照', camDenied: '无法打开相机，请在浏览器里允许相机权限', faceChecking: '正在检查人脸…',
     faceNone: '没有检测到人脸，请正对镜头，拍你自己的脸', faceMany: '照片里只能有一个人', faceSmall: '脸太小，请靠近一点', faceLoadFail: '人脸检测没能加载，请检查网络后重新拍照',
     msgTitle: '管理员留言', msgRead: '我已阅读', sendTitle: '给员工留言（管理员）', sendHint: '只有收到留言的员工和你能看到，其他员工看不到。',
@@ -329,8 +330,9 @@ const T = {
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
     noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
-    windowHint: 'Jam absen: masuk pagi paling lambat 07:45; pulang pagi paling lambat 11:45; masuk siang pukul 13:15-13:45.', tooLate: 'Absen pulang pagi hanya sampai 11:45, waktu sudah lewat', tooEarly: 'Absen masuk siang baru bisa mulai 13:15',
-    tooLateAmIn: 'Absen masuk pagi hanya sampai 07:45, waktu sudah lewat', tooLatePmIn: 'Absen masuk siang hanya pukul 13:15-13:45, waktu sudah lewat',
+    windowHint: 'Aturan: masuk pagi 07:30, 07:30–07:45 terlambat, lewat 07:45 mangkir. Istirahat 11:30, lewat 11:45 dianggap pulang awal. Siang 13:15–13:30 normal, 13:30–13:45 terlambat, lewat 13:45 mangkir.', tooLate: 'Lewat 11:45, dianggap pulang awal, absen tidak bisa dilakukan', tooEarly: 'Absen masuk siang baru bisa mulai 13:15 (13:15–13:30 normal)',
+    tooLateAmIn: 'Lewat 07:45, dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin', tooLatePmIn: 'Lewat 13:45, dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin',
+    absentTag: 'Mangkir', missTag: 'Belum absen', allAbsent: 'Mangkir seharian',
     camOpen: 'Buka kamera', camSnap: 'Ambil foto', camDenied: 'Kamera tidak bisa dibuka, izinkan akses kamera di browser', faceChecking: 'Memeriksa wajah…',
     faceNone: 'Wajah tidak terdeteksi, hadapkan wajah Anda ke kamera', faceMany: 'Hanya boleh satu orang dalam foto', faceSmall: 'Wajah terlalu kecil, dekatkan kamera', faceLoadFail: 'Deteksi wajah gagal dimuat, periksa jaringan lalu foto ulang',
     msgTitle: 'Pesan dari admin', msgRead: 'Saya sudah baca', sendTitle: 'Kirim pesan ke karyawan (Admin)', sendHint: 'Hanya karyawan penerima dan Anda yang dapat melihat. Karyawan lain tidak.',
@@ -815,15 +817,22 @@ async function loadMissing() {
       if (restSet.has(p.id + '|' + ds)) return;
       const h = have[p.id + '|' + ds] || new Set(), nt = noted[p.id + '|' + ds] || new Set();
       if (nt.has('other')) return;
-      const miss = KIND_LIST.filter(k => !h.has(k) && !nt.has(k) && (ds < todayS || nowMin >= DUE[k]));
-      if (miss.length) items.push({ds: ds, name: p.full_name, miss: miss});
+      const gone = k => h.has(k) || nt.has(k);
+      const due = k => ds < todayS || nowMin >= DUE[k];
+      const parts = [];
+      if (!gone('am_in') && due('am_in')) parts.push({k: 'am_in', c: 'absent'});
+      else if (!gone('am_out') && due('am_out')) parts.push({k: 'am_out', c: 'early'});
+      if (!gone('pm_in') && due('pm_in')) parts.push({k: 'pm_in', c: 'absent'});
+      else if (!gone('pm_out') && due('pm_out')) parts.push({k: 'pm_out', c: 'miss'});
+      if (parts.length) items.push({ds: ds, name: p.full_name, parts: parts});
     });
   }
   const ul = $('missList'); ul.textContent = '';
   card.hidden = !items.length;
   items.forEach(it => {
     const li = document.createElement('li');
-    li.textContent = it.ds.slice(5) + ' ' + it.name + ': ' + (it.miss.length === 4 ? t('allMiss') : it.miss.map(kindName).join(', '));
+    const allAbs = it.parts.length === 2 && it.parts.every(x => x.c === 'absent');
+    li.textContent = it.ds.slice(5) + ' ' + it.name + ': ' + (allAbs ? t('allAbsent') : it.parts.map(x => (x.c === 'absent' ? t('absentTag') : x.c === 'early' ? flagName('early') : t('missTag')) + ' ' + kindName(x.k)).join(', '));
     ul.append(li);
   });
 }
@@ -1107,7 +1116,10 @@ async function punch(kind) {
     if (ue) throw ue;
     const {error: se} = await sb.rpc('submit_attendance', {p_kind: kind, p_lat: c.latitude, p_lng: c.longitude, p_accuracy: c.accuracy, p_photo_path: path});
     if (se) throw se;
-    msg(t('okMsg', kindName(kind), Math.round(chk.distance_m)), 'ok');
+    const nn = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
+    const n2 = nn[0] * 60 + nn[1];
+    const fl = ((kind === 'am_in' && n2 >= 451) || (kind === 'pm_in' && n2 >= 811)) ? 'late' : ((kind === 'am_out' && n2 < 690) || (kind === 'pm_out' && n2 < 1050)) ? 'early' : '';
+    msg(t('okMsg', kindName(kind), Math.round(chk.distance_m)) + (fl ? ' · ' + flagName(fl) : ''), 'ok');
     photo = null; $('prev').hidden = true; camLabel();
   } catch (e) {
     msg(friendly(e), 'bad');

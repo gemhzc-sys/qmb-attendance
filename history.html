@@ -72,7 +72,7 @@ li:first-child{border-top:0}
       <ul id="flagList"></ul>
     </div>
     <div class="card" id="missCard" hidden>
-      <h2>缺卡明细 / Rincian belum absen</h2>
+      <h2>旷工 / 早退 / 缺卡明细 / Rincian mangkir, pulang awal &amp; belum absen</h2>
       <ul id="missList"></ul>
     </div>
   </div>
@@ -91,6 +91,7 @@ const KI = {am_in: 'Masuk pagi', am_out: 'Pulang pagi', pm_in: 'Masuk siang', pm
 const FZ = {late: '迟到', early: '早退'};
 const FI = {late: 'Terlambat', early: 'Pulang awal'};
 const SLOT = {am_in: 'am_in', am_out: 'am_out', pm_in: 'pm_in', pm_out: 'pm_out', in: 'am_in', out: 'pm_out'};
+const ml = c => c === 'absent' ? '旷工 / Mangkir' : c === 'early' ? '早退（未打卡） / Pulang awal (tanpa absen)' : '缺卡 / Belum absen';
 const kn = k => (KZ[k] || k) + ' / ' + (KI[k] || k);
 const fn = f => (FZ[f] || f) + ' / ' + (FI[f] || f);
 let csvRows = [], csvMonth = '';
@@ -134,7 +135,7 @@ async function build() {
     rows.forEach(r => { const k = SLOT[r.kind]; if (!k) return; const key = r.user_id + '|' + r.work_date; (by[key] || (by[key] = new Set())).add(k); });
     (nts || []).forEach(n => { const key = n.user_id + '|' + n.work_date; (noted[key] || (noted[key] = new Set())).add(n.kind); });
 
-    const stat = {}; list.forEach(p => { stat[p.id] = {late: 0, early: 0, slots: 0, mdays: 0}; });
+    const stat = {}; list.forEach(p => { stat[p.id] = {late: 0, early: 0, absent: 0, slots: 0}; });
     const flagged = rows.filter(r => r.flag && stat[r.user_id]).sort((a, b) => (a.work_date < b.work_date ? 1 : a.work_date > b.work_date ? -1 : 0));
     flagged.forEach(r => { stat[r.user_id][r.flag]++; });
 
@@ -153,20 +154,26 @@ async function build() {
         if (rest.has(key)) return;
         const nt = noted[key] || new Set(); if (nt.has('other')) return;
         const h = by[key] || new Set();
-        const miss = KIND_LIST.filter(k => !h.has(k) && !nt.has(k) && (ds < todayS || nowMin >= DUE[k]));
-        if (miss.length) { missing.push({ds: ds, p: p, miss: miss}); stat[p.id].slots += miss.length; stat[p.id].mdays++; }
+        const gone = k => h.has(k) || nt.has(k);
+        const due = k => ds < todayS || nowMin >= DUE[k];
+        const parts = [];
+        if (!gone('am_in') && due('am_in')) { parts.push({k: 'am_in', c: 'absent'}); stat[p.id].absent++; }
+        else if (!gone('am_out') && due('am_out')) { parts.push({k: 'am_out', c: 'early'}); stat[p.id].early++; }
+        if (!gone('pm_in') && due('pm_in')) { parts.push({k: 'pm_in', c: 'absent'}); stat[p.id].absent++; }
+        else if (!gone('pm_out') && due('pm_out')) { parts.push({k: 'pm_out', c: 'miss'}); stat[p.id].slots++; }
+        if (parts.length) missing.push({ds: ds, p: p, parts: parts});
       });
     }
 
     // summary table
     const tb = $('sumTable'); tb.textContent = '';
     const hr = document.createElement('tr');
-    ['姓名 / Nama', '迟到 / Terlambat', '早退 / Pulang awal', '缺卡次数 / Kurang absen', '缺卡天数 / Hari'].forEach((h, i) => hr.append(cell('th', h, i ? 'n' : '')));
+    ['姓名 / Nama', '迟到 / Terlambat', '早退 / Pulang awal', '旷工 / Mangkir', '缺卡 / Belum absen'].forEach((h, i) => hr.append(cell('th', h, i ? 'n' : '')));
     tb.append(hr);
     list.forEach(p => {
       const s = stat[p.id], tr = document.createElement('tr');
       tr.append(cell('td', p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '')));
-      [s.late, s.early, s.slots, s.mdays].forEach(v => tr.append(cell('td', String(v), 'n' + (v ? ' bad' : ''))));
+      [s.late, s.early, s.absent, s.slots].forEach(v => tr.append(cell('td', String(v), 'n' + (v ? ' bad' : ''))));
       tb.append(tr);
     });
     $('sumTitle').textContent = '汇总 / Ringkasan ' + mv;
@@ -178,14 +185,14 @@ async function build() {
     $('flagCard').hidden = !flagged.length;
 
     const ml = $('missList'); ml.textContent = '';
-    missing.forEach(x => ml.append(cell('li', x.ds.slice(5) + ' ' + x.p.full_name + ' · ' + (x.miss.length === 4 ? '全天未打卡 / Seharian tidak absen' : x.miss.map(kn).join(', ')))));
+    missing.forEach(x => ml.append(cell('li', x.ds.slice(5) + ' ' + x.p.full_name + ' · ' + (x.parts.length === 2 && x.parts.every(z => z.c === 'absent') ? '全天旷工 / Mangkir seharian' : x.parts.map(z => ml(z.c) + ' ' + kn(z.k)).join(', ')))));
     $('missCard').hidden = !missing.length;
 
     csvMonth = mv;
     csvRows = [['日期 Tanggal', '姓名 Nama', '工号 No', '类型 Jenis', '项目 Item', '时间 Waktu']];
     flagged.forEach(r => csvRows.push([r.work_date, nameOf[r.user_id], (ps.find(p => p.id === r.user_id) || {}).employee_no || '', fn(r.flag), kn(r.kind), hm(r.created_at)]));
-    missing.forEach(x => x.miss.forEach(k => csvRows.push([x.ds, x.p.full_name, x.p.employee_no || '', '缺卡 / Belum absen', kn(k), ''])));
-    info.textContent = '迟到早退 ' + flagged.length + ' · 缺卡 ' + missing.reduce((a, x) => a + x.miss.length, 0) + ' (' + mv + ')';
+    missing.forEach(x => x.parts.forEach(z => csvRows.push([x.ds, x.p.full_name, x.p.employee_no || '', ml(z.c), kn(z.k), ''])));
+    info.textContent = '迟到早退 ' + flagged.length + ' · 缺卡 ' + missing.reduce((a, x) => a + x.parts.length, 0) + ' (' + mv + ')';
   } catch (e) {
     info.className = 'err'; info.textContent = '失败 / Gagal: ' + e.message;
   }
