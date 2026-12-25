@@ -189,7 +189,11 @@ async function build() {
     $('missCard').hidden = !missing.length;
 
     csvMonth = mv;
-    csvRows = [['日期 Tanggal', '姓名 Nama', '工号 No', '类型 Jenis', '项目 Item', '时间 Waktu']];
+    csvRows = [['汇总 Ringkasan ' + mv], ['姓名 Nama', '工号 No', '迟到 Terlambat', '早退 Pulang awal', '旷工 Mangkir', '缺卡 Belum absen']];
+    list.forEach(p => { const s2 = stat[p.id]; csvRows.push([p.full_name, p.employee_no || '', s2.late, s2.early, s2.absent, s2.slots]); });
+    csvRows.push([]);
+    csvRows.push(['明细 Rincian']);
+    csvRows.push(['日期 Tanggal', '姓名 Nama', '工号 No', '类型 Jenis', '项目 Item', '时间 Waktu']);
     flagged.forEach(r => csvRows.push([r.work_date, nameOf[r.user_id], (ps.find(p => p.id === r.user_id) || {}).employee_no || '', fn(r.flag), kn(r.kind), hm(r.created_at)]));
     missing.forEach(x => x.parts.forEach(z => csvRows.push([x.ds, x.p.full_name, x.p.employee_no || '', lab(z.c), kn(z.k), ''])));
     info.textContent = '迟到早退 ' + flagged.length + ' · 缺卡 ' + missing.reduce((a, x) => a + x.parts.length, 0) + ' (' + mv + ')';

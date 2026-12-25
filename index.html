@@ -306,7 +306,7 @@ const T = {
     restToday: '今天是你的休息日，不用打卡', myRestTitle: '我的休息日', myRestCount: n => '本月休息 ' + n + ' 天（红色）',
     restTitle: '休息日安排（管理员）', restHint: '选员工和月份，点日期变红就是休息日，再点一次取消。每个月可以不一样。', restEmp: '员工',
     restCount: n => '本月已排休息 ' + n + ' 天', restTag: '休息', sumRest: '休息天数',
-    missTitle: '今日缺卡提醒', histLink: '历史异常记录（迟到 / 早退 / 缺卡）→', missHint: '没打卡又没写说明的会列在这里。休息日和已写说明的不算。', allMiss: '全天未打卡',
+    missTitle: '今日缺卡提醒', sumHead: '今日汇总', detHead: '今日明细', histLink: '历史异常记录（迟到 / 早退 / 缺卡）→', missHint: '没打卡又没写说明的会列在这里。休息日和已写说明的不算。', allMiss: '全天未打卡',
     noRest: '无固定休息日', restDay: '休息日', checkMiss: '检查缺卡',
     staffTitle: '员工名单：修改姓名（管理员）', staffHint: '改好名字后点保存。登录用的邮箱不变，只是显示的名字变了。', active: '在职', saveShort: '保存', nameEmpty: '请填写姓名', noDup: '工号重复，请换一个'
   },
@@ -348,7 +348,7 @@ const T = {
     restToday: 'Hari ini hari libur Anda, tidak perlu absen', myRestTitle: 'Hari libur saya', myRestCount: n => 'Libur bulan ini: ' + n + ' hari (merah)',
     restTitle: 'Jadwal libur (Admin)', restHint: 'Pilih karyawan dan bulan, ketuk tanggal hingga merah = libur, ketuk lagi untuk batal. Bisa berbeda tiap bulan.', restEmp: 'Karyawan',
     restCount: n => 'Libur bulan ini: ' + n + ' hari', restTag: 'Libur', sumRest: 'Hari libur',
-    missTitle: 'Peringatan belum absen hari ini', histLink: 'Riwayat anomali (terlambat / pulang awal / belum absen) →', missHint: 'Yang belum absen dan tanpa alasan tercantum di sini. Hari libur dan yang sudah ada alasan tidak dihitung.', allMiss: 'Seharian tidak absen',
+    missTitle: 'Peringatan belum absen hari ini', sumHead: 'Ringkasan hari ini', detHead: 'Rincian hari ini', histLink: 'Riwayat anomali (terlambat / pulang awal / belum absen) →', missHint: 'Yang belum absen dan tanpa alasan tercantum di sini. Hari libur dan yang sudah ada alasan tidak dihitung.', allMiss: 'Seharian tidak absen',
     noRest: 'Tanpa hari libur tetap', restDay: 'Hari libur', checkMiss: 'Cek absen terlewat',
     staffTitle: 'Daftar karyawan: ubah nama (Admin)', staffHint: 'Ubah nama lalu simpan. Email login tetap sama, hanya nama tampilan yang berubah.', active: 'Aktif', saveShort: 'Simpan', nameEmpty: 'Isi nama', noDup: 'Nomor karyawan sudah dipakai'
   }
@@ -946,11 +946,13 @@ async function loadAlerts() {
   card.hidden = !(rows && rows.length);
   const cnt = {};
   (rows || []).forEach(r => { const c = cnt[r.user_id] || (cnt[r.user_id] = {late: 0, early: 0}); c[r.flag] = (c[r.flag] || 0) + 1; });
+  if (rows && rows.length) { const h = document.createElement('li'); h.style.cssText = 'display:block;color:var(--mu);font-size:13px'; h.textContent = t('sumHead'); ul.append(h); }
   Object.keys(cnt).sort((x, y) => cnt[y].late + cnt[y].early - cnt[x].late - cnt[x].early).forEach(uid => {
     const li = document.createElement('li'); li.style.fontWeight = '700';
     li.textContent = (names[uid] || t('staff')) + ': ' + t('sumLate') + ' ' + cnt[uid].late + ', ' + t('sumEarly') + ' ' + cnt[uid].early;
     ul.append(li);
   });
+  if (rows && rows.length) { const h = document.createElement('li'); h.style.cssText = 'display:block;color:var(--mu);font-size:13px'; h.textContent = t('detHead'); ul.append(h); }
   (rows || []).forEach(r => {
     const li = document.createElement('li');
     const sp = document.createElement('span');
