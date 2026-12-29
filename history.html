@@ -143,11 +143,11 @@ async function build() {
     const hh = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
     const nowMin = hh[0] * 60 + hh[1];
     const {data: sd} = await sb.from('schedule_default').select('am_start,am_end,pm_start,pm_end').eq('id', true).maybeSingle();
-    const {data: sovs} = await sb.from('schedule_overrides').select('work_date,am_start,am_end,pm_start,pm_end,no_break').gte('work_date', from).lte('work_date', to);
+    const {data: sovs} = await sb.from('schedule_overrides').select('work_date,user_id,am_start,am_end,pm_start,pm_end,no_break').gte('work_date', from).lte('work_date', to);
     const defS = sd || {am_start: '07:30', am_end: '11:30', pm_start: '13:30', pm_end: '17:30'};
-    const ovm = Object.fromEntries((sovs || []).map(o => [o.work_date, o]));
+    const ovm = Object.fromEntries((sovs || []).map(o => [o.work_date + '|' + o.user_id, o]));
     const m2 = x => Number(String(x).slice(0, 2)) * 60 + Number(String(x).slice(3, 5));
-    const dueFor = ds => { const s = ovm[ds] || defS; return {nb: !!s.no_break, am_in: m2(s.am_start) + 16, am_out: m2(s.am_end) + 16, pm_in: m2(s.pm_start) + 16, pm_out: m2(s.pm_end) + 60}; };
+    const dueFor = (ds, uid) => { const s = ovm[ds + '|' + uid] || defS; return {nb: !!s.no_break, am_in: m2(s.am_start) + 16, am_out: m2(s.am_end) + 16, pm_in: m2(s.pm_start) + 16, pm_out: m2(s.pm_end) + 60}; };
     const missing = [];
     for (let d = days; d >= 1; d--) {
       const ds = mv + '-' + String(d).padStart(2, '0');
@@ -160,7 +160,7 @@ async function build() {
         const nt = noted[key] || new Set(); if (nt.has('other')) return;
         const h = by[key] || new Set();
         const gone = k => h.has(k) || nt.has(k);
-        const dd2 = dueFor(ds);
+        const dd2 = dueFor(ds, p.id);
         const due = k => ds < todayS || nowMin >= dd2[k];
         const parts = [];
         if (!gone('am_in') && due('am_in')) { parts.push({k: 'am_in', c: 'absent'}); stat[p.id].absent++; }

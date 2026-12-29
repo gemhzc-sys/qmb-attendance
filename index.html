@@ -181,10 +181,14 @@ div.dayb{text-align:center;cursor:default}
       <input id="oDate" type="date">
       <div class="tg" id="ovGrid" style="margin-top:6px"></div>
       <label class="chk" style="margin-top:10px"><input type="checkbox" id="oNB"><span data-i="noBreak"></span></label>
+      <p class="sub" style="margin:14px 0 4px" data-i="pickWho"></p>
+      <div id="oPick"></div>
+      <div class="row" style="margin-top:8px"><button class="ghost" id="pickAll" data-i="pickAll"></button><button class="ghost" id="pickNone" data-i="pickNone"></button></div>
       <label for="oNote" data-i="oNote"></label>
       <input id="oNote" type="text" maxlength="100">
       <p id="oHours" class="sub" style="margin:8px 0 0"></p>
       <button id="oSave" style="margin-top:12px" data-i="ovSave"></button>
+      <button class="ghost" id="oRestore" style="margin-top:8px" data-i="restoreBtn"></button>
       <p id="smsg2" class="err"></p>
       <ul id="ovList"></ul>
     </details>
@@ -321,8 +325,10 @@ const T = {
     windowHint: s => s.nb ? ('规则：今天中午不休息。上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.pe + ' 下班，之前打卡算早退。') : '规则：上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.ae + ' 午休，超过 ' + s.aeL + ' 视为早退。下午 ' + s.psE + '–' + s.ps + ' 正常上班，' + s.ps + '–' + s.psL + ' 迟到，超过 ' + s.psL + ' 旷工。' + s.pe + ' 下班。', tooLate: s => '已超过 ' + s.aeL + '，视为早退，无法打卡', tooEarly: s => '下午上班 ' + s.psE + ' 才能开始打卡（' + s.psE + '–' + s.ps + ' 为正常上班）',
     tooLateAmIn: s => '已超过 ' + s.asL + '，视为旷工，无法打卡，请联系管理员', tooLatePmIn: s => '已超过 ' + s.psL + '，视为旷工，无法打卡，请联系管理员',
         noBreak: '中午不休息（只需要打上午上班和下午下班）', noBreakTag: '中午不休息', skipTag: '今天不用打',
+        pickWho: '这个时间对谁生效（只对勾选的人生效，没勾的人还是平时的时间）', pickAll: '全选', pickNone: '全不选', restoreBtn: '让勾选的人恢复平时时间',
+    pickNeed: '请至少勾选一位员工', forWho: '适用于', schedEdit: '编辑',
     schedTitle: '上班时间设置（管理员）', schedHint: '改好时间后点保存。系统会按这个时间判断迟到、早退、旷工，并限制能不能打卡。',
-    schedDefault: '平时的上班时间', schedSpecial: '某一天的特殊安排', schedSpecialHint: '比如这天提前吃饭或提前下班。保存后，这一天按新时间算，不会再标早退。',
+    schedDefault: '平时的上班时间', schedSpecial: '某一天的特殊安排', schedSpecialHint: '比如这天提前吃饭或提前下班。保存后，勾选的人这一天按新时间算，不会再标早退；没勾选的人不受影响。',
     schedSave: '保存平时时间', ovSave: '保存这一天的安排', oNote: '备注（可不填）',
     schedHours: (h, m) => '每天工作 ' + h + ' 小时 ' + m + ' 分', schedNot8: '不是 8 小时', schedBad: '时间顺序不对，请检查', schedPickDate: '请先选日期',
     schedBanner: x => '今天是特殊时间安排：' + x, schedDel: '删除', schedRecalc: '已保存，并重新计算了当天的迟到早退标记',
@@ -369,8 +375,10 @@ const T = {
     windowHint: s => s.nb ? ('Aturan: hari ini tanpa istirahat siang. Masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Pulang ' + s.pe + ', sebelum itu dianggap pulang awal.') : 'Aturan: masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Istirahat ' + s.ae + ', lewat ' + s.aeL + ' dianggap pulang awal. Siang ' + s.psE + '–' + s.ps + ' normal, ' + s.ps + '–' + s.psL + ' terlambat, lewat ' + s.psL + ' mangkir. Pulang sore ' + s.pe + '.', tooLate: s => 'Lewat ' + s.aeL + ', dianggap pulang awal, absen tidak bisa dilakukan', tooEarly: s => 'Absen masuk siang baru bisa mulai ' + s.psE + ' (' + s.psE + '–' + s.ps + ' normal)',
     tooLateAmIn: s => 'Lewat ' + s.asL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin', tooLatePmIn: s => 'Lewat ' + s.psL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin',
         noBreak: 'Tanpa istirahat siang (cukup absen masuk pagi dan pulang sore)', noBreakTag: 'tanpa istirahat', skipTag: 'tidak perlu hari ini',
+        pickWho: 'Siapa yang memakai jam ini (hanya yang dicentang, lainnya tetap jam biasa)', pickAll: 'Pilih semua', pickNone: 'Kosongkan', restoreBtn: 'Kembalikan yang dicentang ke jam biasa',
+    pickNeed: 'Pilih minimal satu karyawan', forWho: 'Berlaku untuk', schedEdit: 'Ubah',
     schedTitle: 'Pengaturan jam kerja (Admin)', schedHint: 'Ubah jam lalu simpan. Sistem memakai jam ini untuk menentukan terlambat, pulang awal, mangkir, dan boleh tidaknya absen.',
-    schedDefault: 'Jam kerja biasa', schedSpecial: 'Jadwal khusus untuk satu hari', schedSpecialHint: 'Misalnya hari itu makan lebih awal atau pulang lebih awal. Setelah disimpan, hari itu memakai jam baru dan tidak ditandai pulang awal.',
+    schedDefault: 'Jam kerja biasa', schedSpecial: 'Jadwal khusus untuk satu hari', schedSpecialHint: 'Misalnya hari itu makan lebih awal atau pulang lebih awal. Setelah disimpan, karyawan yang dicentang memakai jam baru dan tidak ditandai pulang awal; yang tidak dicentang tidak terpengaruh.',
     schedSave: 'Simpan jam biasa', ovSave: 'Simpan jadwal hari itu', oNote: 'Catatan (boleh kosong)',
     schedHours: (h, m) => 'Jam kerja per hari ' + h + ' jam ' + m + ' menit', schedNot8: 'bukan 8 jam', schedBad: 'Urutan jam salah, periksa lagi', schedPickDate: 'Pilih tanggal dulu',
     schedBanner: x => 'Hari ini jadwal khusus: ' + x, schedDel: 'Hapus', schedRecalc: 'Tersimpan, tanda terlambat/pulang awal hari itu dihitung ulang',
@@ -853,8 +861,6 @@ async function loadMissing() {
   (nts || []).forEach(n => { (noted[n.user_id + '|' + n.work_date] || (noted[n.user_id + '|' + n.work_date] = new Set())).add(n.kind); });
   const hhmm = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
   const nowMin = hhmm[0] * 60 + hhmm[1];
-  const sch = schedInfo(todayS);
-  const DUE = {am_in: sch.as + 16, am_out: sch.ae + 16, pm_in: sch.ps + 16, pm_out: sch.pe + 60};
   const items = [];
   for (let n = 0; n <= 0; n++) {
     const ds = dAgo(n);
@@ -864,6 +870,8 @@ async function loadMissing() {
       if (restSet.has(p.id + '|' + ds)) return;
       const h = have[p.id + '|' + ds] || new Set(), nt = noted[p.id + '|' + ds] || new Set();
       if (nt.has('other')) return;
+      const sch = schedInfo(ds, p.id);
+      const DUE = {am_in: sch.as + 16, am_out: sch.ae + 16, pm_in: sch.ps + 16, pm_out: sch.pe + 60};
       const gone = k => h.has(k) || nt.has(k);
       const due = k => ds < todayS || nowMin >= DUE[k];
       const parts = [];
@@ -973,13 +981,17 @@ $('mSend').onclick = async () => {
 
 /* ---------- work schedule ---------- */
 let SCHED_DEF = {am_start: '07:30', am_end: '11:30', pm_start: '13:30', pm_end: '17:30', no_break: false};
-let SCHED_OV = {};
+let SCHED_OV = {};   // date -> {user_id: row}
+let STAFF = [];
 const SK = ['am_start', 'am_end', 'pm_start', 'pm_end'], SKIND = ['am_in', 'am_out', 'pm_in', 'pm_out'];
 const mins = s => { const p = String(s).split(':'); return Number(p[0]) * 60 + Number(p[1]); };
 const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-function schedFor(ds) { return SCHED_OV[ds] || SCHED_DEF; }
-function schedInfo(ds) {
-  const s = schedFor(ds), as = mins(s.am_start), ae = mins(s.am_end), ps = mins(s.pm_start), pe = mins(s.pm_end), nb = !!s.no_break;
+function schedFor(ds, uid) {
+  const u = uid || (me && me.id), e = SCHED_OV[ds];
+  return (e && u && e[u]) || SCHED_DEF;
+}
+function schedInfo(ds, uid) {
+  const s = schedFor(ds, uid), as = mins(s.am_start), ae = mins(s.am_end), ps = mins(s.pm_start), pe = mins(s.pm_end), nb = !!s.no_break;
   return {as: as, ae: ae, ps: ps, pe: pe, nb: nb, S: {nb: nb, as: hhmm(as), asL: hhmm(as + 15), ae: hhmm(ae), aeL: hhmm(ae + 15), psE: hhmm(ps - 15), ps: hhmm(ps), psL: hhmm(ps + 15), pe: hhmm(pe)}};
 }
 function buildGrid(box, prefix) {
@@ -1012,7 +1024,7 @@ function schedText(o) {
 }
 function renderSched() {
   $('winHint').textContent = t('windowHint', schedInfo(today()).S);
-  const ov = SCHED_OV[today()], b = $('schedBanner');
+  const e = SCHED_OV[today()], ov = e && me ? e[me.id] : null, b = $('schedBanner');
   b.hidden = !ov;
   if (ov) b.textContent = t('schedBanner', schedText(ov) + (ov.note ? ' · ' + ov.note : ''));
   setBtns(busy);
@@ -1022,25 +1034,50 @@ function syncNB() {
   $('o_am_end').disabled = nb; $('o_pm_start').disabled = nb;
   showHours('o_');
 }
+function renderPick(checked) {
+  const box = $('oPick'); box.textContent = '';
+  STAFF.filter(p => p.active).forEach(p => {
+    const lb = el('label', null, 'chk'); lb.style.margin = '4px 14px 4px 0';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = p.id; cb.checked = checked.has(p.id);
+    lb.append(cb, document.createTextNode(p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '')));
+    box.append(lb);
+  });
+}
+const pickedIds = () => Array.from(document.querySelectorAll('#oPick input:checked')).map(c => c.value);
 function fillOverrideForm() {
-  const d = $('oDate').value, base = SCHED_OV[d] || SCHED_DEF;
-  SK.forEach(k => { $('o_' + k).value = base[k]; });
-  $('oNote').value = (SCHED_OV[d] && SCHED_OV[d].note) || '';
-  $('oNB').checked = !!(SCHED_OV[d] && SCHED_OV[d].no_break);
+  SK.forEach(k => { $('o_' + k).value = SCHED_DEF[k]; });
+  $('oNote').value = ''; $('oNB').checked = false;
+  renderPick(new Set());
   syncNB();
 }
 function renderOvList() {
   const ul = $('ovList'); ul.textContent = '';
-  Object.keys(SCHED_OV).sort().reverse().forEach(d => {
-    const o = SCHED_OV[d], li = el('li');
-    li.append(el('span', d.slice(5) + ' · ' + schedText(o) + (o.note ? ' · ' + o.note : '')));
-    const a = el('a', t('schedDel')); a.tabIndex = 0;
-    a.onclick = async () => {
-      await sb.from('schedule_overrides').delete().eq('work_date', d);
-      await sb.rpc('recalc_flags', {p_date: d});
+  const groups = {};
+  Object.keys(SCHED_OV).forEach(d => Object.keys(SCHED_OV[d]).forEach(uid => {
+    const r = SCHED_OV[d][uid], key = d + '|' + schedText(r) + '|' + (r.note || '');
+    (groups[key] || (groups[key] = {d: d, r: r, ids: []})).ids.push(uid);
+  }));
+  Object.keys(groups).sort().reverse().forEach(key => {
+    const g = groups[key], li = el('li'); li.style.display = 'block';
+    const names = g.ids.map(id => (STAFF.find(p => p.id === id) || {}).full_name || '?').join(', ');
+    li.append(el('div', g.d.slice(5) + ' · ' + schedText(g.r) + (g.r.note ? ' · ' + g.r.note : '')));
+    const who = el('div', t('forWho') + ': ' + names); who.style.cssText = 'color:var(--mu);font-size:14px';
+    const act = el('div'); act.style.marginTop = '4px';
+    const a1 = el('a', t('schedEdit')); a1.tabIndex = 0;
+    a1.onclick = () => {
+      $('oDate').value = g.d;
+      SK.forEach(k => { $('o_' + k).value = g.r[k]; });
+      $('oNote').value = g.r.note || ''; $('oNB').checked = !!g.r.no_break;
+      renderPick(new Set(g.ids)); syncNB();
+      $('oDate').scrollIntoView({behavior: 'smooth'});
+    };
+    const a2 = el('a', t('schedDel')); a2.tabIndex = 0; a2.style.marginLeft = '16px';
+    a2.onclick = async () => {
+      await sb.from('schedule_overrides').delete().eq('work_date', g.d).in('user_id', g.ids);
+      await sb.rpc('recalc_flags', {p_date: g.d});
       loadSched(); loadToday();
     };
-    li.append(a); ul.append(li);
+    act.append(a1, a2); li.append(who, act); ul.append(li);
   });
 }
 function fillSched() {
@@ -1054,9 +1091,17 @@ async function loadSched() {
   const {data: d} = await sb.from('schedule_default').select('am_start,am_end,pm_start,pm_end').eq('id', true).maybeSingle();
   if (d) SK.forEach(k => { SCHED_DEF[k] = String(d[k]).slice(0, 5); });
   const from = new Date(Date.now() - 60 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
-  const {data: ov} = await sb.from('schedule_overrides').select('work_date,am_start,am_end,pm_start,pm_end,no_break,note').gte('work_date', from);
+  const {data: ov} = await sb.from('schedule_overrides').select('work_date,user_id,am_start,am_end,pm_start,pm_end,no_break,note').gte('work_date', from);
   SCHED_OV = {};
-  (ov || []).forEach(o => { const r = {note: o.note || '', no_break: !!o.no_break}; SK.forEach(k => { r[k] = String(o[k]).slice(0, 5); }); SCHED_OV[o.work_date] = r; });
+  (ov || []).forEach(o => {
+    const r = {note: o.note || '', no_break: !!o.no_break};
+    SK.forEach(k => { r[k] = String(o[k]).slice(0, 5); });
+    (SCHED_OV[o.work_date] || (SCHED_OV[o.work_date] = {}))[o.user_id] = r;
+  });
+  if (me && me.role === 'admin') {
+    const {data: st} = await sb.from('profiles').select('id,full_name,employee_no,active').eq('role', 'employee').order('employee_no');
+    STAFF = st || [];
+  }
   renderSched();
   if (me && me.role === 'admin') fillSched();
 }
@@ -1070,16 +1115,30 @@ $('dSave').onclick = async () => {
 };
 $('oSave').onclick = async () => {
   const out = $('smsg2'); out.style.color = '';
-  const nb = $('oNB').checked, v = readGrid('o_'), d = $('oDate').value;
+  const nb = $('oNB').checked, v = readGrid('o_'), d = $('oDate').value, ids = pickedIds();
   if (!d) { out.textContent = t('schedPickDate'); return; }
+  if (!ids.length) { out.textContent = t('pickNeed'); return; }
   if (!gridOk(v, nb)) { out.textContent = t('schedBad'); return; }
   if (nb) { v.am_end = '12:00'; v.pm_start = '12:00'; }
-  const row = Object.assign({work_date: d, no_break: nb, note: $('oNote').value.trim() || null}, v);
-  const {error} = await sb.from('schedule_overrides').upsert(row, {onConflict: 'work_date'});
+  const note = $('oNote').value.trim() || null;
+  const rows = ids.map(uid => Object.assign({work_date: d, user_id: uid, no_break: nb, note: note}, v));
+  const {error} = await sb.from('schedule_overrides').upsert(rows, {onConflict: 'work_date,user_id'});
   if (error) { out.textContent = error.message; return; }
   await sb.rpc('recalc_flags', {p_date: d});
   out.style.color = 'var(--ok)'; out.textContent = t('schedRecalc'); loadSched(); loadToday();
 };
+$('oRestore').onclick = async () => {
+  const out = $('smsg2'); out.style.color = '';
+  const d = $('oDate').value, ids = pickedIds();
+  if (!d) { out.textContent = t('schedPickDate'); return; }
+  if (!ids.length) { out.textContent = t('pickNeed'); return; }
+  const {error} = await sb.from('schedule_overrides').delete().eq('work_date', d).in('user_id', ids);
+  if (error) { out.textContent = error.message; return; }
+  await sb.rpc('recalc_flags', {p_date: d});
+  out.style.color = 'var(--ok)'; out.textContent = t('schedRecalc'); loadSched(); loadToday();
+};
+$('pickAll').onclick = () => document.querySelectorAll('#oPick input').forEach(c => { c.checked = true; });
+$('pickNone').onclick = () => document.querySelectorAll('#oPick input').forEach(c => { c.checked = false; });
 $('oNB').onchange = syncNB;
 
 async function loadAlerts() {
