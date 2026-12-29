@@ -22,7 +22,7 @@ h1{font-size:22px;margin:0 0 4px}
 .sub{color:var(--mu);margin:0 0 20px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:0 0 14px}
 label{display:block;font-size:14px;color:var(--mu);margin:12px 0 4px}
-input[type=email],input[type=password],input[type=text],input[type=month],input[type=date],select{width:100%;font:inherit;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
+input[type=email],input[type=password],input[type=text],input[type=month],input[type=date],input[type=time],select{width:100%;font:inherit;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
 button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:14px;width:100%;background:var(--ac);color:var(--on);cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
 button.ghost{background:transparent;color:var(--tx);border:1px solid var(--bd)}
@@ -50,6 +50,8 @@ li a{color:var(--ac);cursor:pointer;text-decoration:underline}
 li select{width:auto;max-width:55%;padding:8px}
 .chk{display:inline-flex;align-items:center;gap:6px;margin:6px 14px 0 0;color:var(--tx);font-size:15px}
 .chk input{width:auto}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#schedBanner{border-color:var(--ac);font-weight:600}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
 .cal .wh{text-align:center;font-size:12px;color:var(--mu);line-height:1.2}
 .dayb{padding:10px 0;background:var(--bg);color:var(--tx);border:1px solid var(--bd);font-weight:600;border-radius:8px}
@@ -107,6 +109,7 @@ div.dayb{text-align:center;cursor:default}
       </div>
     </div>
     <div class="card" id="restBanner" hidden></div>
+    <div class="card" id="schedBanner" hidden></div>
     <div class="card" id="msgCard" hidden style="border-color:var(--bad)">
       <strong style="color:var(--bad)" data-i="msgTitle"></strong>
       <ul id="msgList"></ul>
@@ -126,7 +129,7 @@ div.dayb{text-align:center;cursor:default}
         <button id="b_pm_in"></button>
         <button id="b_pm_out"></button>
       </div>
-      <p class="sub" style="margin:8px 0 0;font-size:13px" data-i="windowHint"></p>
+      <p class="sub" id="winHint" style="margin:8px 0 0;font-size:13px"></p>
       <p id="msg"></p>
     </div>
     <details class="card" id="noteCard">
@@ -165,6 +168,26 @@ div.dayb{text-align:center;cursor:default}
       <strong style="color:var(--bad)" data-i="alertTitle"></strong>
       <ul id="alerts"></ul>
     </div>
+    <details class="card" id="schedCard" hidden>
+      <summary data-i="schedTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="schedHint"></p>
+      <strong data-i="schedDefault"></strong>
+      <div class="tg" id="defGrid" style="margin-top:6px"></div>
+      <p id="dHours" class="sub" style="margin:8px 0 0"></p>
+      <button id="dSave" style="margin-top:12px" data-i="schedSave"></button>
+      <strong style="display:block;margin-top:20px" data-i="schedSpecial"></strong>
+      <p class="sub" style="margin:4px 0 0" data-i="schedSpecialHint"></p>
+      <label for="oDate" data-i="noteDate"></label>
+      <input id="oDate" type="date">
+      <div class="tg" id="ovGrid" style="margin-top:6px"></div>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="oNB"><span data-i="noBreak"></span></label>
+      <label for="oNote" data-i="oNote"></label>
+      <input id="oNote" type="text" maxlength="100">
+      <p id="oHours" class="sub" style="margin:8px 0 0"></p>
+      <button id="oSave" style="margin-top:12px" data-i="ovSave"></button>
+      <p id="smsg2" class="err"></p>
+      <ul id="ovList"></ul>
+    </details>
     <details class="card" id="sendCard" hidden>
       <summary data-i="sendTitle"></summary>
       <p class="sub" style="margin:8px 0" data-i="sendHint"></p>
@@ -295,8 +318,14 @@ const T = {
     repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
     noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
     noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
-    windowHint: '规则：上午 7:30 上班，7:30–7:45 迟到，超过 7:45 旷工。11:30 午休，超过 11:45 视为早退。下午 13:15–13:30 正常上班，13:30–13:45 迟到，超过 13:45 旷工。', tooLate: '已超过 11:45，视为早退，无法打卡', tooEarly: '下午上班 13:15 才能开始打卡（13:15–13:30 为正常上班）',
-    tooLateAmIn: '已超过 7:45，视为旷工，无法打卡，请联系管理员', tooLatePmIn: '已超过 13:45，视为旷工，无法打卡，请联系管理员',
+    windowHint: s => s.nb ? ('规则：今天中午不休息。上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.pe + ' 下班，之前打卡算早退。') : '规则：上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.ae + ' 午休，超过 ' + s.aeL + ' 视为早退。下午 ' + s.psE + '–' + s.ps + ' 正常上班，' + s.ps + '–' + s.psL + ' 迟到，超过 ' + s.psL + ' 旷工。' + s.pe + ' 下班。', tooLate: s => '已超过 ' + s.aeL + '，视为早退，无法打卡', tooEarly: s => '下午上班 ' + s.psE + ' 才能开始打卡（' + s.psE + '–' + s.ps + ' 为正常上班）',
+    tooLateAmIn: s => '已超过 ' + s.asL + '，视为旷工，无法打卡，请联系管理员', tooLatePmIn: s => '已超过 ' + s.psL + '，视为旷工，无法打卡，请联系管理员',
+        noBreak: '中午不休息（只需要打上午上班和下午下班）', noBreakTag: '中午不休息', skipTag: '今天不用打',
+    schedTitle: '上班时间设置（管理员）', schedHint: '改好时间后点保存。系统会按这个时间判断迟到、早退、旷工，并限制能不能打卡。',
+    schedDefault: '平时的上班时间', schedSpecial: '某一天的特殊安排', schedSpecialHint: '比如这天提前吃饭或提前下班。保存后，这一天按新时间算，不会再标早退。',
+    schedSave: '保存平时时间', ovSave: '保存这一天的安排', oNote: '备注（可不填）',
+    schedHours: (h, m) => '每天工作 ' + h + ' 小时 ' + m + ' 分', schedNot8: '不是 8 小时', schedBad: '时间顺序不对，请检查', schedPickDate: '请先选日期',
+    schedBanner: x => '今天是特殊时间安排：' + x, schedDel: '删除', schedRecalc: '已保存，并重新计算了当天的迟到早退标记',
     absentTag: '旷工', missTag: '缺卡', allAbsent: '全天旷工',
     camOpen: '打开相机拍照', camSnap: '拍照', camDenied: '无法打开相机，请在浏览器里允许相机权限', faceChecking: '正在检查人脸…',
     faceNone: '没有检测到人脸，请正对镜头，拍你自己的脸', faceMany: '照片里只能有一个人', faceSmall: '脸太小，请靠近一点', faceLoadFail: '人脸检测没能加载，请检查网络后重新拍照',
@@ -337,8 +366,14 @@ const T = {
     repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
     noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
     noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
-    windowHint: 'Aturan: masuk pagi 07:30, 07:30–07:45 terlambat, lewat 07:45 mangkir. Istirahat 11:30, lewat 11:45 dianggap pulang awal. Siang 13:15–13:30 normal, 13:30–13:45 terlambat, lewat 13:45 mangkir.', tooLate: 'Lewat 11:45, dianggap pulang awal, absen tidak bisa dilakukan', tooEarly: 'Absen masuk siang baru bisa mulai 13:15 (13:15–13:30 normal)',
-    tooLateAmIn: 'Lewat 07:45, dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin', tooLatePmIn: 'Lewat 13:45, dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin',
+    windowHint: s => s.nb ? ('Aturan: hari ini tanpa istirahat siang. Masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Pulang ' + s.pe + ', sebelum itu dianggap pulang awal.') : 'Aturan: masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Istirahat ' + s.ae + ', lewat ' + s.aeL + ' dianggap pulang awal. Siang ' + s.psE + '–' + s.ps + ' normal, ' + s.ps + '–' + s.psL + ' terlambat, lewat ' + s.psL + ' mangkir. Pulang sore ' + s.pe + '.', tooLate: s => 'Lewat ' + s.aeL + ', dianggap pulang awal, absen tidak bisa dilakukan', tooEarly: s => 'Absen masuk siang baru bisa mulai ' + s.psE + ' (' + s.psE + '–' + s.ps + ' normal)',
+    tooLateAmIn: s => 'Lewat ' + s.asL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin', tooLatePmIn: s => 'Lewat ' + s.psL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin',
+        noBreak: 'Tanpa istirahat siang (cukup absen masuk pagi dan pulang sore)', noBreakTag: 'tanpa istirahat', skipTag: 'tidak perlu hari ini',
+    schedTitle: 'Pengaturan jam kerja (Admin)', schedHint: 'Ubah jam lalu simpan. Sistem memakai jam ini untuk menentukan terlambat, pulang awal, mangkir, dan boleh tidaknya absen.',
+    schedDefault: 'Jam kerja biasa', schedSpecial: 'Jadwal khusus untuk satu hari', schedSpecialHint: 'Misalnya hari itu makan lebih awal atau pulang lebih awal. Setelah disimpan, hari itu memakai jam baru dan tidak ditandai pulang awal.',
+    schedSave: 'Simpan jam biasa', ovSave: 'Simpan jadwal hari itu', oNote: 'Catatan (boleh kosong)',
+    schedHours: (h, m) => 'Jam kerja per hari ' + h + ' jam ' + m + ' menit', schedNot8: 'bukan 8 jam', schedBad: 'Urutan jam salah, periksa lagi', schedPickDate: 'Pilih tanggal dulu',
+    schedBanner: x => 'Hari ini jadwal khusus: ' + x, schedDel: 'Hapus', schedRecalc: 'Tersimpan, tanda terlambat/pulang awal hari itu dihitung ulang',
     absentTag: 'Mangkir', missTag: 'Belum absen', allAbsent: 'Mangkir seharian',
     camOpen: 'Buka kamera', camSnap: 'Ambil foto', camDenied: 'Kamera tidak bisa dibuka, izinkan akses kamera di browser', faceChecking: 'Memeriksa wajah…',
     faceNone: 'Wajah tidak terdeteksi, hadapkan wajah Anda ke kamera', faceMany: 'Hanya boleh satu orang dalam foto', faceSmall: 'Wajah terlalu kecil, dekatkan kamera', faceLoadFail: 'Deteksi wajah gagal dimuat, periksa jaringan lalu foto ulang',
@@ -372,7 +407,8 @@ function applyLang() {
   camLabel();
   if (me) $('who').textContent = me.full_name + (me.role === 'admin' ? t('adminTag') : '');
   setBtns(busy);
-  fillNoteKinds();
+  fillNoteKinds(); gridLabels(); renderSched();
+  if (me && me.role === 'admin') { showHours('d_'); showHours('o_'); }
   if (me) { loadToday(); loadLocations(); loadMyRest(); loadMyMsgs(); }
 }
 document.querySelectorAll('.lgbtn').forEach(b => b.onclick = () => {
@@ -442,6 +478,7 @@ async function init() {
   $('nDate').min = dAgo(2); $('nDate').max = today();
   if (!$('nDate').value) $('nDate').value = today();
   if (!$('myMonth').value) $('myMonth').value = today().slice(0, 7);
+  loadSched();
   loadToday();
   loadLocations();
   loadMyRest();
@@ -453,10 +490,11 @@ async function init() {
 function setBtns(off) {
   KIND_LIST.forEach(k => {
     const b = $('b_' + k);
-    b.disabled = off || !!done[k];
+    const skip = (k === 'am_out' || k === 'pm_in') && schedInfo(today()).nb;
+    b.disabled = off || !!done[k] || skip;
     b.textContent = '';
     const a = document.createElement('span'); a.textContent = KZ[k] + (done[k] ? ' ✓' : '');
-    const c = document.createElement('small'); c.textContent = KI[k];
+    const c = document.createElement('small'); c.textContent = skip ? t('skipTag') : KI[k];
     b.append(a, c);
   });
 }
@@ -468,6 +506,7 @@ async function loadLocations() {
   $('staffCard').hidden = !(me && me.role === 'admin');
   $('restCard').hidden = !(me && me.role === 'admin');
   $('sendCard').hidden = !(me && me.role === 'admin');
+  $('schedCard').hidden = !(me && me.role === 'admin');
   $('histCard').hidden = !(me && me.role === 'admin');
   if (!$('rsMonth').value) $('rsMonth').value = today().slice(0, 7);
   if (!$('rMonth').value) $('rMonth').value = today().slice(0, 7);
@@ -814,7 +853,8 @@ async function loadMissing() {
   (nts || []).forEach(n => { (noted[n.user_id + '|' + n.work_date] || (noted[n.user_id + '|' + n.work_date] = new Set())).add(n.kind); });
   const hhmm = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
   const nowMin = hhmm[0] * 60 + hhmm[1];
-  const DUE = {am_in: 466, am_out: 706, pm_in: 826, pm_out: 1110};
+  const sch = schedInfo(todayS);
+  const DUE = {am_in: sch.as + 16, am_out: sch.ae + 16, pm_in: sch.ps + 16, pm_out: sch.pe + 60};
   const items = [];
   for (let n = 0; n <= 0; n++) {
     const ds = dAgo(n);
@@ -828,8 +868,8 @@ async function loadMissing() {
       const due = k => ds < todayS || nowMin >= DUE[k];
       const parts = [];
       if (!gone('am_in') && due('am_in')) parts.push({k: 'am_in', c: 'absent'});
-      else if (!gone('am_out') && due('am_out')) parts.push({k: 'am_out', c: 'early'});
-      if (!gone('pm_in') && due('pm_in')) parts.push({k: 'pm_in', c: 'absent'});
+      else if (!sch.nb && !gone('am_out') && due('am_out')) parts.push({k: 'am_out', c: 'early'});
+      if (!sch.nb && !gone('pm_in') && due('pm_in')) parts.push({k: 'pm_in', c: 'absent'});
       else if (!gone('pm_out') && due('pm_out')) parts.push({k: 'pm_out', c: 'miss'});
       if (parts.length) items.push({ds: ds, name: p.full_name, parts: parts});
     });
@@ -930,6 +970,117 @@ $('mSend').onclick = async () => {
   $('mText').value = ''; out.style.color = 'var(--ok)'; out.textContent = t('saved');
   loadSent();
 };
+
+/* ---------- work schedule ---------- */
+let SCHED_DEF = {am_start: '07:30', am_end: '11:30', pm_start: '13:30', pm_end: '17:30', no_break: false};
+let SCHED_OV = {};
+const SK = ['am_start', 'am_end', 'pm_start', 'pm_end'], SKIND = ['am_in', 'am_out', 'pm_in', 'pm_out'];
+const mins = s => { const p = String(s).split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function schedFor(ds) { return SCHED_OV[ds] || SCHED_DEF; }
+function schedInfo(ds) {
+  const s = schedFor(ds), as = mins(s.am_start), ae = mins(s.am_end), ps = mins(s.pm_start), pe = mins(s.pm_end), nb = !!s.no_break;
+  return {as: as, ae: ae, ps: ps, pe: pe, nb: nb, S: {nb: nb, as: hhmm(as), asL: hhmm(as + 15), ae: hhmm(ae), aeL: hhmm(ae + 15), psE: hhmm(ps - 15), ps: hhmm(ps), psL: hhmm(ps + 15), pe: hhmm(pe)}};
+}
+function buildGrid(box, prefix) {
+  box.textContent = '';
+  SK.forEach((k, i) => {
+    const w = el('div'), lb = el('label'), inp = document.createElement('input');
+    inp.type = 'time'; inp.id = prefix + k; lb.htmlFor = inp.id; lb.dataset.kind = SKIND[i];
+    inp.oninput = () => showHours(prefix);
+    w.append(lb, inp); box.append(w);
+  });
+}
+function gridLabels() { document.querySelectorAll('#defGrid label, #ovGrid label').forEach(l => { l.textContent = kindName(l.dataset.kind); }); }
+function readGrid(prefix) { const o = {}; SK.forEach(k => { o[k] = $(prefix + k).value; }); return o; }
+function gridOk(v, nb) {
+  if (nb) return !!v.am_start && !!v.pm_end && mins(v.am_start) < mins(v.pm_end);
+  if (SK.some(k => !v[k])) return false;
+  return mins(v.am_start) < mins(v.am_end) && mins(v.am_end) < mins(v.pm_start) && mins(v.pm_start) < mins(v.pm_end);
+}
+function showHours(prefix) {
+  const v = readGrid(prefix), out = $(prefix === 'd_' ? 'dHours' : 'oHours');
+  const nb = prefix === 'o_' && $('oNB').checked;
+  if (nb ? (!v.am_start || !v.pm_end) : SK.some(k => !v[k])) { out.textContent = ''; return; }
+  if (!gridOk(v, nb)) { out.textContent = t('schedBad'); out.style.color = 'var(--bad)'; return; }
+  const tot = nb ? (mins(v.pm_end) - mins(v.am_start)) : (mins(v.am_end) - mins(v.am_start)) + (mins(v.pm_end) - mins(v.pm_start));
+  out.textContent = t('schedHours', Math.floor(tot / 60), tot % 60) + (tot === 480 ? '' : ' · ' + t('schedNot8'));
+  out.style.color = tot === 480 ? '' : 'var(--bad)';
+}
+function schedText(o) {
+  return o.no_break ? o.am_start + '–' + o.pm_end + ' (' + t('noBreakTag') + ')' : o.am_start + '–' + o.am_end + ', ' + o.pm_start + '–' + o.pm_end;
+}
+function renderSched() {
+  $('winHint').textContent = t('windowHint', schedInfo(today()).S);
+  const ov = SCHED_OV[today()], b = $('schedBanner');
+  b.hidden = !ov;
+  if (ov) b.textContent = t('schedBanner', schedText(ov) + (ov.note ? ' · ' + ov.note : ''));
+  setBtns(busy);
+}
+function syncNB() {
+  const nb = $('oNB').checked;
+  $('o_am_end').disabled = nb; $('o_pm_start').disabled = nb;
+  showHours('o_');
+}
+function fillOverrideForm() {
+  const d = $('oDate').value, base = SCHED_OV[d] || SCHED_DEF;
+  SK.forEach(k => { $('o_' + k).value = base[k]; });
+  $('oNote').value = (SCHED_OV[d] && SCHED_OV[d].note) || '';
+  $('oNB').checked = !!(SCHED_OV[d] && SCHED_OV[d].no_break);
+  syncNB();
+}
+function renderOvList() {
+  const ul = $('ovList'); ul.textContent = '';
+  Object.keys(SCHED_OV).sort().reverse().forEach(d => {
+    const o = SCHED_OV[d], li = el('li');
+    li.append(el('span', d.slice(5) + ' · ' + schedText(o) + (o.note ? ' · ' + o.note : '')));
+    const a = el('a', t('schedDel')); a.tabIndex = 0;
+    a.onclick = async () => {
+      await sb.from('schedule_overrides').delete().eq('work_date', d);
+      await sb.rpc('recalc_flags', {p_date: d});
+      loadSched(); loadToday();
+    };
+    li.append(a); ul.append(li);
+  });
+}
+function fillSched() {
+  SK.forEach(k => { $('d_' + k).value = SCHED_DEF[k]; });
+  showHours('d_');
+  if (!$('oDate').value) $('oDate').value = today();
+  fillOverrideForm();
+  renderOvList();
+}
+async function loadSched() {
+  const {data: d} = await sb.from('schedule_default').select('am_start,am_end,pm_start,pm_end').eq('id', true).maybeSingle();
+  if (d) SK.forEach(k => { SCHED_DEF[k] = String(d[k]).slice(0, 5); });
+  const from = new Date(Date.now() - 60 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const {data: ov} = await sb.from('schedule_overrides').select('work_date,am_start,am_end,pm_start,pm_end,no_break,note').gte('work_date', from);
+  SCHED_OV = {};
+  (ov || []).forEach(o => { const r = {note: o.note || '', no_break: !!o.no_break}; SK.forEach(k => { r[k] = String(o[k]).slice(0, 5); }); SCHED_OV[o.work_date] = r; });
+  renderSched();
+  if (me && me.role === 'admin') fillSched();
+}
+$('dSave').onclick = async () => {
+  const out = $('smsg2'); out.style.color = '';
+  const v = readGrid('d_');
+  if (!gridOk(v, false)) { out.textContent = t('schedBad'); return; }
+  const {error} = await sb.from('schedule_default').upsert(Object.assign({id: true}, v));
+  if (error) { out.textContent = error.message; return; }
+  out.style.color = 'var(--ok)'; out.textContent = t('saved'); loadSched();
+};
+$('oSave').onclick = async () => {
+  const out = $('smsg2'); out.style.color = '';
+  const nb = $('oNB').checked, v = readGrid('o_'), d = $('oDate').value;
+  if (!d) { out.textContent = t('schedPickDate'); return; }
+  if (!gridOk(v, nb)) { out.textContent = t('schedBad'); return; }
+  if (nb) { v.am_end = '12:00'; v.pm_start = '12:00'; }
+  const row = Object.assign({work_date: d, no_break: nb, note: $('oNote').value.trim() || null}, v);
+  const {error} = await sb.from('schedule_overrides').upsert(row, {onConflict: 'work_date'});
+  if (error) { out.textContent = error.message; return; }
+  await sb.rpc('recalc_flags', {p_date: d});
+  out.style.color = 'var(--ok)'; out.textContent = t('schedRecalc'); loadSched(); loadToday();
+};
+$('oNB').onchange = syncNB;
 
 async function loadAlerts() {
   const card = $('alertCard');
@@ -1093,10 +1244,11 @@ function friendly(e) {
   if (/Session replaced/i.test(m)) { leave(t('kicked')); return t('kickedShort'); }
   if (/duplicate key/i.test(m)) return t('dup');
   if (/Invalid attendance type/i.test(m)) return t('oldVer');
-  if (/Too late for morning out/i.test(m)) return t('tooLate');
-  if (/Too late for morning in/i.test(m)) return t('tooLateAmIn');
-  if (/Too late for afternoon in/i.test(m)) return t('tooLatePmIn');
-  if (/Too early/i.test(m)) return t('tooEarly');
+  const SS = schedInfo(today()).S;
+  if (/Too late for morning out/i.test(m)) return t('tooLate', SS);
+  if (/Too late for morning in/i.test(m)) return t('tooLateAmIn', SS);
+  if (/Too late for afternoon in/i.test(m)) return t('tooLatePmIn', SS);
+  if (/Too early/i.test(m)) return t('tooEarly', SS);
   if (/Outside allowed radius/i.test(m)) return t('outside');
   if (/accuracy too low/i.test(m)) return t('lowAcc');
   return m;
@@ -1108,10 +1260,11 @@ async function punch(kind) {
   try {
     const hh = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
     const nm = hh[0] * 60 + hh[1];
-    if (kind === 'am_out' && nm >= 706) throw new Error(t('tooLate'));
-    if (kind === 'pm_in' && nm < 795) throw new Error(t('tooEarly'));
-    if (kind === 'am_in' && nm >= 466) throw new Error(t('tooLateAmIn'));
-    if (kind === 'pm_in' && nm >= 826) throw new Error(t('tooLatePmIn'));
+    const si = schedInfo(today());
+    if (kind === 'am_out' && !si.nb && nm >= si.ae + 16) throw new Error(t('tooLate', si.S));
+    if (kind === 'pm_in' && !si.nb && nm < si.ps - 15) throw new Error(t('tooEarly', si.S));
+    if (kind === 'am_in' && nm >= si.as + 16) throw new Error(t('tooLateAmIn', si.S));
+    if (kind === 'pm_in' && !si.nb && nm >= si.ps + 16) throw new Error(t('tooLatePmIn', si.S));
     if (!photo) throw new Error(t('needPhoto'));
     msg(t('locating'));
     const c = await gps();
@@ -1127,7 +1280,8 @@ async function punch(kind) {
     if (se) throw se;
     const nn = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
     const n2 = nn[0] * 60 + nn[1];
-    const fl = ((kind === 'am_in' && n2 >= 451) || (kind === 'pm_in' && n2 >= 811)) ? 'late' : ((kind === 'am_out' && n2 < 690) || (kind === 'pm_out' && n2 < 1050)) ? 'early' : '';
+    const s2 = schedInfo(today());
+    const fl = ((kind === 'am_in' && n2 >= s2.as + 1) || (kind === 'pm_in' && !s2.nb && n2 >= s2.ps + 1)) ? 'late' : ((kind === 'am_out' && !s2.nb && n2 < s2.ae) || (kind === 'pm_out' && n2 < s2.pe)) ? 'early' : '';
     msg(t('okMsg', kindName(kind), Math.round(chk.distance_m)) + (fl ? ' · ' + flagName(fl) : ''), 'ok');
     photo = null; $('prev').hidden = true; camLabel();
   } catch (e) {
@@ -1138,6 +1292,7 @@ async function punch(kind) {
 }
 KIND_LIST.forEach(k => { $('b_' + k).onclick = () => punch(k); });
 
+buildGrid($('defGrid'), 'd_'); buildGrid($('ovGrid'), 'o_'); $('oDate').onchange = fillOverrideForm;
 applyLang();
 init();
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
