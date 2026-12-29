@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QMB 打卡 / Absensi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6f4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="QMB打卡">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{--bg:#eef1ea;--card:#fbfcf8;--tx:#1b2a22;--mu:#5f6f66;--ac:#1f6f4a;--on:#fff;--bd:#cfd8cc;--bad:#a8261c;--ok:#1f6f4a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1511;--card:#18201b;--tx:#e8efe9;--mu:#8fa196;--ac:#4cc08a;--on:#08140d;--bd:#2b362e;--bad:#ff8b80;--ok:#4cc08a}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans SC",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mu);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:0 0 14px}
+label{display:block;font-size:14px;color:var(--mu);margin:12px 0 4px}
+input[type=email],input[type=password],input[type=text],input[type=month],input[type=date],input[type=time],select{width:100%;font:inherit;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:14px;width:100%;background:var(--ac);color:var(--on);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.ghost{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.tools{display:flex;gap:8px;flex:none}
+.tools button{width:auto;padding:8px 12px}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid4 button{display:flex;flex-direction:column;gap:2px;line-height:1.25}
+.grid4 small{font-weight:400;font-size:12px;opacity:.85}
+.tag{color:var(--bad);font-weight:600;margin-left:6px}
+.clock{font-size:46px;font-weight:700;letter-spacing:-1px;line-height:1.1}
+.pick{display:block;border:2px dashed var(--bd);border-radius:12px;padding:14px;text-align:center;color:var(--mu);cursor:pointer;margin-bottom:12px}
+.pick input{display:none}
+#prev{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-bottom:12px}
+#msg{min-height:24px;margin:10px 0 0;color:var(--mu)}
+#msg.bad{color:var(--bad)}
+#msg.ok{color:var(--ok)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--bd)}
+li:first-child{border-top:0}
+li a{color:var(--ac);cursor:pointer;text-decoration:underline}
+.err{color:var(--bad);margin:10px 0 0}
+li select{width:auto;max-width:55%;padding:8px}
+.chk{display:inline-flex;align-items:center;gap:6px;margin:6px 14px 0 0;color:var(--tx);font-size:15px}
+.chk input{width:auto}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#schedBanner{border-color:var(--ac);font-weight:600}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
+.cal .wh{text-align:center;font-size:12px;color:var(--mu);line-height:1.2}
+.dayb{padding:10px 0;background:var(--bg);color:var(--tx);border:1px solid var(--bd);font-weight:600;border-radius:8px}
+.dayb.rest{background:var(--bad);color:var(--on);border-color:var(--bad)}
+.dayb.today{outline:2px solid var(--ac)}
+div.dayb{text-align:center;cursor:default}
+#restBanner{border-color:var(--bad);color:var(--bad);font-weight:700}
+#reportWrap{background:#fff;color:#000;border-radius:14px;padding:12px;margin-bottom:14px;overflow-x:auto}
+#reportWrap table{width:100%;border-collapse:collapse;font-size:13px}
+#reportWrap th,#reportWrap td{border:1px solid #999;padding:3px 5px;text-align:center}
+.rbad{color:#b00020;font-weight:700}
+.rp{margin-bottom:24px}
+.rp h2{font-size:18px;margin:0 0 6px}
+.rpinfo{margin:0 0 8px}
+.rpsum{margin:8px 0}
+.rpsign{margin:18px 0 0}
+.rpfoot{margin:6px 0 0;font-size:11px;color:#555}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff}
+  #auth,#app>*:not(#reportWrap){display:none!important}
+  main{max-width:none;padding:0}
+  #reportWrap{padding:0;border-radius:0;overflow:visible}
+  .rp{page-break-after:always;margin:0}
+  .rp:last-child{page-break-after:auto}
+  #reportWrap table{font-size:11px}
+  #reportWrap th,#reportWrap td{padding:2px 4px}
+}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <section id="auth" hidden>
+    <div class="row" style="align-items:flex-start;margin-bottom:16px">
+      <div><h1 data-i="title"></h1><p class="sub" style="margin:0" data-i="loginSub"></p></div>
+      <div class="tools"><button class="ghost lgbtn"></button></div>
+    </div>
+    <div class="card">
+      <label for="em" data-i="email"></label>
+      <input id="em" type="email" autocomplete="username">
+      <label for="pw" data-i="password"></label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <p id="lerr" class="err"></p>
+      <button id="loginBtn" style="margin-top:12px" data-i="login"></button>
+    </div>
+  </section>
+
+  <section id="app" hidden>
+    <div class="row" style="align-items:flex-start;margin-bottom:16px">
+      <div><h1 id="who"></h1><p class="sub" id="date" style="margin:0"></p></div>
+      <div class="tools">
+        <button class="ghost lgbtn"></button>
+        <button class="ghost" id="logout" data-i="logout"></button>
+      </div>
+    </div>
+    <div class="card" id="restBanner" hidden></div>
+    <div class="card" id="schedBanner" hidden></div>
+    <div class="card" id="msgCard" hidden style="border-color:var(--bad)">
+      <strong style="color:var(--bad)" data-i="msgTitle"></strong>
+      <ul id="msgList"></ul>
+      <button id="msgRead" style="margin-top:10px" data-i="msgRead"></button>
+    </div>
+    <div class="card">
+      <div class="clock" id="clk">--:--</div>
+      <p class="sub" style="margin:4px 0 0" data-i="tz"></p>
+    </div>
+    <div class="card">
+      <video id="cam" playsinline muted autoplay hidden style="display:block;width:100%;border-radius:10px;margin-bottom:12px;transform:scaleX(-1)"></video>
+      <img id="prev" alt="selfie" hidden>
+      <button class="ghost" id="camBtn" style="margin-bottom:12px"></button>
+      <div class="grid4">
+        <button id="b_am_in"></button>
+        <button id="b_am_out"></button>
+        <button id="b_pm_in"></button>
+        <button id="b_pm_out"></button>
+      </div>
+      <p class="sub" id="winHint" style="margin:8px 0 0;font-size:13px"></p>
+      <p id="msg"></p>
+    </div>
+    <details class="card" id="noteCard">
+      <summary data-i="noteTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="noteHint"></p>
+      <label for="nDate" data-i="noteDate"></label>
+      <input id="nDate" type="date">
+      <label for="nKind" data-i="noteKind"></label>
+      <select id="nKind"></select>
+      <label for="nText" data-i="noteText"></label>
+      <input id="nText" type="text" maxlength="200">
+      <button id="noteBtn" style="margin-top:12px" data-i="noteSave"></button>
+      <p id="nmsg" class="err"></p>
+      <p class="sub" style="margin:14px 0 0" data-i="noteListTitle"></p>
+      <ul id="noteList"></ul>
+    </details>
+    <details class="card" id="myRestCard" hidden>
+      <summary data-i="myRestTitle"></summary>
+      <label for="myMonth" data-i="repMonth"></label>
+      <input id="myMonth" type="month">
+      <div id="myGrid" class="cal"></div>
+      <p id="myCount" class="sub" style="margin:10px 0 0"></p>
+    </details>
+    <div class="card" id="histCard" hidden><a id="histLink" href="history.html" data-i="histLink" style="color:var(--ac);font-weight:600"></a></div>
+    <div class="card" id="restTodayCard" hidden>
+      <strong data-i="restTodayTitle"></strong>
+      <p id="rtToday" style="margin:8px 0 0"></p>
+      <p id="rtTomorrow" style="margin:4px 0 0"></p>
+    </div>
+    <div class="card" id="missCard" hidden>
+      <strong style="color:var(--bad)" data-i="missTitle"></strong>
+      <p class="sub" style="margin:6px 0 0" data-i="missHint"></p>
+      <ul id="missList"></ul>
+    </div>
+    <div class="card" id="alertCard" hidden>
+      <strong style="color:var(--bad)" data-i="alertTitle"></strong>
+      <ul id="alerts"></ul>
+    </div>
+    <details class="card" id="schedCard" hidden>
+      <summary data-i="schedTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="schedHint"></p>
+      <strong data-i="schedDefault"></strong>
+      <div class="tg" id="defGrid" style="margin-top:6px"></div>
+      <p id="dHours" class="sub" style="margin:8px 0 0"></p>
+      <button id="dSave" style="margin-top:12px" data-i="schedSave"></button>
+      <strong style="display:block;margin-top:20px" data-i="schedSpecial"></strong>
+      <p class="sub" style="margin:4px 0 0" data-i="schedSpecialHint"></p>
+      <label for="oDate" data-i="noteDate"></label>
+      <input id="oDate" type="date">
+      <div class="tg" id="ovGrid" style="margin-top:6px"></div>
+      <label for="oNote" data-i="oNote"></label>
+      <input id="oNote" type="text" maxlength="100">
+      <p id="oHours" class="sub" style="margin:8px 0 0"></p>
+      <button id="oSave" style="margin-top:12px" data-i="ovSave"></button>
+      <p id="smsg2" class="err"></p>
+      <ul id="ovList"></ul>
+    </details>
+    <details class="card" id="sendCard" hidden>
+      <summary data-i="sendTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="sendHint"></p>
+      <label for="mEmp" data-i="restEmp"></label>
+      <select id="mEmp"></select>
+      <label for="mText" data-i="msgText"></label>
+      <input id="mText" type="text" maxlength="300">
+      <button id="mSend" style="margin-top:12px" data-i="msgSend"></button>
+      <p id="mmsg" class="err"></p>
+      <p class="sub" style="margin:14px 0 0" data-i="msgSent"></p>
+      <ul id="sentList"></ul>
+    </details>
+    <details class="card" id="staffCard" hidden>
+      <summary data-i="staffTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="staffHint"></p>
+      <ul id="staffEdit"></ul>
+      <p id="smsg" class="err"></p>
+    </details>
+    <details class="card" id="restCard" hidden>
+      <summary data-i="restTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="restHint"></p>
+      <label for="rEmp" data-i="restEmp"></label>
+      <select id="rEmp"></select>
+      <label for="rsMonth" data-i="repMonth"></label>
+      <input id="rsMonth" type="month">
+      <div id="restGrid" class="cal"></div>
+      <p id="rsCount" class="sub" style="margin:10px 0 0"></p>
+      <p id="rsmsg" class="err"></p>
+    </details>
+    <details class="card" id="admNoteCard" hidden>
+      <summary data-i="admNoteTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="admNoteHint"></p>
+      <label for="anEmp" data-i="restEmp"></label>
+      <select id="anEmp"></select>
+      <label for="anDate" data-i="noteDate"></label>
+      <input id="anDate" type="date">
+      <label for="anKind" data-i="noteKind"></label>
+      <select id="anKind"></select>
+      <label for="anText" data-i="noteText"></label>
+      <input id="anText" type="text" maxlength="200">
+      <button id="anSave" style="margin-top:12px" data-i="noteSave"></button>
+      <p id="anmsg" class="err"></p>
+      <ul id="anList"></ul>
+    </details>
+    <details class="card" id="locCard" hidden>
+      <summary data-i="locTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="locList"></p>
+      <ul id="locList"></ul>
+      <label for="lName" data-i="locName"></label>
+      <input id="lName" type="text">
+      <div class="row">
+        <div><label for="lLat" data-i="lat"></label><input id="lLat" type="text" inputmode="decimal"></div>
+        <div><label for="lLng" data-i="lng"></label><input id="lLng" type="text" inputmode="decimal"></div>
+      </div>
+      <label for="lRad" data-i="radius"></label>
+      <input id="lRad" type="text" inputmode="numeric" value="100">
+      <div class="row" style="margin-top:12px">
+        <button class="ghost" id="useHere" data-i="useHere"></button>
+        <button id="saveLoc" data-i="saveLoc"></button>
+      </div>
+      <p class="sub" style="margin:16px 0 4px" data-i="assign"></p>
+      <ul id="staffLoc"></ul>
+      <p id="lmsg" class="err"></p>
+    </details>
+    <details class="card" id="repCard" hidden>
+      <summary data-i="repTitle"></summary>
+      <label for="rMonth" data-i="repMonth"></label>
+      <input id="rMonth" type="month">
+      <label for="rName" data-i="repName"></label>
+      <input id="rName" type="text">
+      <div class="row" style="margin-top:12px">
+        <button id="repGen" data-i="repGen"></button>
+        <button class="ghost" id="repPrint" data-i="repPrint"></button>
+      </div>
+      <p id="rmsg" class="err"></p>
+    </details>
+    <div id="reportWrap" hidden></div>
+    <details class="card" id="cleanCard" hidden>
+      <summary data-i="cleanTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="cleanHint"></p>
+      <label for="cDays" data-i="cleanDays"></label>
+      <input id="cDays" type="text" inputmode="numeric" value="30">
+      <button id="cleanBtn" style="margin-top:12px" data-i="cleanBtn"></button>
+      <p id="cmsg" class="err"></p>
+    </details>
+    <div class="card">
+      <strong data-i="today"></strong>
+      <ul id="list"></ul>
+    </div>
+    <details class="card">
+      <summary data-i="chgPw"></summary>
+      <label for="np" data-i="newPw"></label>
+      <input id="np" type="password" autocomplete="new-password">
+      <p id="perr" class="err"></p>
+      <button id="pwBtn" style="margin-top:12px" data-i="savePw"></button>
+    </details>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+const SB_URL = 'https://ifuaodsfyrpsrpyewcwe.supabase.co';
+const SB_KEY = 'sb_publishable_Hep4tfjCqwoG_nAM9pllqg_0XVXsLVs';
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const $ = id => document.getElementById(id);
+const tz = 'Asia/Jakarta';
+const today = () => new Date().toLocaleDateString('en-CA', {timeZone: tz});
+const hm = d => new Date(d).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'});
+let me = null, photo = null, busy = false, done = {};
+
+/* ---------- 中文 / Bahasa Indonesia ---------- */
+const KIND_LIST = ['am_in', 'am_out', 'pm_in', 'pm_out'];
+const KZ = {am_in: '上午上班', am_out: '上午下班', pm_in: '下午上班', pm_out: '下午下班', in: '上班', out: '下班'};
+const KI = {am_in: 'Masuk pagi', am_out: 'Pulang pagi', pm_in: 'Masuk siang', pm_out: 'Pulang sore', in: 'Masuk', out: 'Pulang'};
+const FZ = {late: '迟到', early: '早退'};
+const FI = {late: 'Terlambat', early: 'Pulang awal'};
+
+const T = {
+  zh: {
+    title: 'QMB 员工打卡', loginSub: '用公司给你的账号登录', email: '邮箱', password: '密码', login: '登录',
+    loginBad: '登录失败：邮箱或密码不正确', loginFail: '登录失败：', logout: '退出', tz: '雅加达时间（WIB）',
+    pick: '点此拍自拍照', repick: '重新拍照', alertTitle: '今日迟到 / 早退提醒', today: '今日记录',
+    chgPw: '修改密码', newPw: '新密码（至少 6 位）', savePw: '保存新密码', pwShort: '密码至少 6 位',
+    pwFail: '修改失败：', pwOk: '密码已修改', adminTag: '（管理员）', other: 'Bahasa Indonesia',
+    inactive: '账号未开通', noProfile: '此账号没有员工档案或已停用，请联系管理员。', staff: '员工',
+    none: '今天还没有打卡记录', photoLink: '照片', photoFail: '无法打开照片：', loadFail: '读取记录失败：',
+    photoProc: '照片处理失败', photoRead: '无法读取这张照片',
+    noGeo: '此浏览器不支持定位', geoDenied: '请在浏览器设置里允许此网站获取位置', geoFail: '无法获取定位，请打开手机 GPS 或到空旷处重试',
+    kicked: '此账号已在另一台设备登录，请重新登录', kickedShort: '账号已在另一台设备登录',
+    dup: '今天已经打过这个卡了', oldVer: '网页版本过旧，请刷新页面后重试', outside: '不在打卡范围内', lowAcc: 'GPS 精度不足，请到空旷处重试',
+    needPhoto: '请先拍一张自拍照', locating: '正在定位…', uploading: '正在上传照片…',
+    accBad: a => 'GPS 精度不足（约 ' + a + ' 米），请到空旷处重试',
+    farBad: (d, r) => '不在打卡范围内：距离打卡地点 ' + d + ' 米，允许 ' + r + ' 米内',
+    okMsg: (k, d) => k + '打卡成功，距离打卡地点 ' + d + ' 米', meters: d => '（' + d + ' 米）',
+    locTitle: '打卡地点设置（管理员）', locList: '已有地点', locName: '地点名称', lat: '纬度', lng: '经度', radius: '允许半径（米）',
+    useHere: '用我现在的位置', saveLoc: '保存地点', assign: '员工打卡地点（可多选）', companyPlace: '公司', placesNeed: '至少要选一个地点', defaultLoc: '公司（默认）', del: '删除',
+    confirmDel: '确定删除这个地点？使用它的员工会改回公司地点。', locBad: '请填写名称和有效的坐标', saved: '已保存', gettingGps: '正在获取位置…',
+    cleanTitle: '清理旧照片（管理员）', cleanHint: '只删除自拍照，打卡时间、距离、迟到早退记录会保留。', cleanDays: '删除多少天前的照片（至少 7）', cleanBtn: '开始清理',
+    cleanConfirm: d => '确定删除 ' + d + ' 天前的所有自拍照？删除后无法恢复。', cleanBad: '请填写不少于 7 的天数', cleanProg: n => '已删除 ' + n + ' 张…', cleanDone: n => '完成，共删除 ' + n + ' 张照片', photoGone: '照片已删除',
+    repTitle: '月度考勤报表（管理员）', repMonth: '月份', repName: '姓名或工号（留空 = 全部员工）', repGen: '生成报表', repPrint: '打印 / 保存 PDF',
+    repDoc: '考勤月报', colDate: '日期', colNote: '备注', empName: '姓名', empNo: '工号', sumDays: '出勤天数', sumLate: '迟到次数', sumEarly: '早退次数',
+    sumInc: '未打满 4 次的天数', sign: '员工签字：____________    主管签字：____________', noMatch: '没有找到符合的员工', repFail: '生成失败：',
+    repLoading: '正在生成…', repBadMonth: '请选择月份', repCount: n => '共 ' + n + ' 人', printedAt: '打印时间',
+    noteTitle: '没打卡？写说明', noteHint: '因事没能打卡，可以在这里写原因。只能补今天和前 2 天。', noteDate: '日期', noteKind: '哪一次没打卡', kindOther: '其他 / 全天',
+    noteText: '原因', noteSave: '保存说明', noteEmpty: '请填写原因', noteRange: '只能补今天和前 2 天的说明', noteListTitle: '最近 7 天的说明',
+    windowHint: s => '规则：上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.ae + ' 午休，超过 ' + s.aeL + ' 视为早退。下午 ' + s.psE + '–' + s.ps + ' 正常上班，' + s.ps + '–' + s.psL + ' 迟到，超过 ' + s.psL + ' 旷工。' + s.pe + ' 下班。', tooLate: s => '已超过 ' + s.aeL + '，视为早退，无法打卡', tooEarly: s => '下午上班 ' + s.psE + ' 才能开始打卡（' + s.psE + '–' + s.ps + ' 为正常上班）',
+    tooLateAmIn: s => '已超过 ' + s.asL + '，视为旷工，无法打卡，请联系管理员', tooLatePmIn: s => '已超过 ' + s.psL + '，视为旷工，无法打卡，请联系管理员',
+    schedTitle: '上班时间设置（管理员）', schedHint: '改好时间后点保存。系统会按这个时间判断迟到、早退、旷工，并限制能不能打卡。',
+    schedDefault: '平时的上班时间', schedSpecial: '某一天的特殊安排', schedSpecialHint: '比如这天提前吃饭或提前下班。保存后，这一天按新时间算，不会再标早退。',
+    schedSave: '保存平时时间', ovSave: '保存这一天的安排', oNote: '备注（可不填）',
+    schedHours: (h, m) => '每天工作 ' + h + ' 小时 ' + m + ' 分', schedNot8: '不是 8 小时', schedBad: '时间顺序不对，请检查', schedPickDate: '请先选日期',
+    schedBanner: x => '今天是特殊时间安排：' + x, schedDel: '删除', schedRecalc: '已保存，并重新计算了当天的迟到早退标记',
+    absentTag: '旷工', missTag: '缺卡', allAbsent: '全天旷工',
+    camOpen: '打开相机拍照', camSnap: '拍照', camDenied: '无法打开相机，请在浏览器里允许相机权限', faceChecking: '正在检查人脸…',
+    faceNone: '没有检测到人脸，请正对镜头，拍你自己的脸', faceMany: '照片里只能有一个人', faceSmall: '脸太小，请靠近一点', faceLoadFail: '人脸检测没能加载，请检查网络后重新拍照',
+    msgTitle: '管理员留言', msgRead: '我已阅读', sendTitle: '给员工留言（管理员）', sendHint: '只有收到留言的员工和你能看到，其他员工看不到。',
+    msgText: '留言内容', msgSend: '发送', msgSent: '已发送的留言', msgReadTag: '已读', msgUnreadTag: '未读', msgEmpty: '请填写留言内容', msgLeave: '留言',
+    restTodayTitle: '休息安排', rtToday: '今天休息', rtTomorrow: '明天休息', noneRest: '无',
+    restToday: '今天是你的休息日，不用打卡', myRestTitle: '我的休息日', myRestCount: n => '本月休息 ' + n + ' 天（红色）',
+    restTitle: '休息日安排（管理员）', restHint: '选员工和月份，点日期变红就是休息日，再点一次取消。每个月可以不一样。', restEmp: '员工',
+    restCount: n => '本月已排休息 ' + n + ' 天', restTag: '休息', sumRest: '休息天数',
+    missTitle: '今日缺卡提醒', sumHead: '今日汇总', detHead: '今日明细', histLink: '历史异常记录（迟到 / 早退 / 缺卡）→', missHint: '没打卡又没写说明的会列在这里。休息日和已写说明的不算。', allMiss: '全天未打卡',
+    admNoteTitle: '管理员缺卡备注（管理员）', admNoteHint: '填写后，对应员工当天该段次（或全天）不再提示缺卡。',
+    noRest: '无固定休息日', restDay: '休息日', checkMiss: '检查缺卡',
+    staffTitle: '员工名单：修改姓名（管理员）', staffHint: '改好名字后点保存。登录用的邮箱不变，只是显示的名字变了。', active: '在职', saveShort: '保存', nameEmpty: '请填写姓名', noDup: '工号重复，请换一个'
+  },
+  id: {
+    title: 'Absensi Karyawan QMB', loginSub: 'Masuk dengan akun dari perusahaan', email: 'Email', password: 'Kata sandi', login: 'Masuk',
+    loginBad: 'Gagal masuk: email atau kata sandi salah', loginFail: 'Gagal masuk: ', logout: 'Keluar', tz: 'Waktu Jakarta (WIB)',
+    pick: 'Ketuk untuk ambil selfie', repick: 'Ambil ulang', alertTitle: 'Peringatan terlambat / pulang awal hari ini', today: 'Catatan hari ini',
+    chgPw: 'Ubah kata sandi', newPw: 'Kata sandi baru (min. 6 karakter)', savePw: 'Simpan kata sandi', pwShort: 'Kata sandi minimal 6 karakter',
+    pwFail: 'Gagal mengubah: ', pwOk: 'Kata sandi berhasil diubah', adminTag: ' (Admin)', other: '中文',
+    inactive: 'Akun belum aktif', noProfile: 'Akun ini tidak punya profil karyawan atau sudah dinonaktifkan. Hubungi admin.', staff: 'Karyawan',
+    none: 'Belum ada catatan hari ini', photoLink: 'Foto', photoFail: 'Tidak bisa membuka foto: ', loadFail: 'Gagal memuat catatan: ',
+    photoProc: 'Gagal memproses foto', photoRead: 'Tidak bisa membaca foto ini',
+    noGeo: 'Browser ini tidak mendukung lokasi', geoDenied: 'Izinkan situs ini mengakses lokasi di pengaturan browser', geoFail: 'Lokasi tidak terbaca. Aktifkan GPS atau pindah ke tempat terbuka.',
+    kicked: 'Akun ini login di perangkat lain, silakan masuk lagi', kickedShort: 'Akun login di perangkat lain',
+    dup: 'Absen ini sudah dilakukan hari ini', oldVer: 'Versi halaman lama, muat ulang lalu coba lagi', outside: 'Di luar area absen', lowAcc: 'Akurasi GPS kurang, coba di tempat terbuka',
+    needPhoto: 'Ambil foto selfie dulu', locating: 'Mencari lokasi…', uploading: 'Mengunggah foto…',
+    accBad: a => 'Akurasi GPS kurang (±' + a + ' m), coba di tempat terbuka',
+    farBad: (d, r) => 'Di luar area absen: jarak ke lokasi absen ' + d + ' m, batas ' + r + ' m',
+    okMsg: (k, d) => 'Absen ' + k + ' berhasil, jarak ke lokasi absen ' + d + ' m', meters: d => ' (' + d + ' m)',
+    locTitle: 'Pengaturan lokasi absen (Admin)', locList: 'Lokasi tersedia', locName: 'Nama lokasi', lat: 'Lintang', lng: 'Bujur', radius: 'Radius yang diizinkan (m)',
+    useHere: 'Pakai lokasi saya', saveLoc: 'Simpan lokasi', assign: 'Lokasi absen karyawan (bisa lebih dari satu)', companyPlace: 'Kantor', placesNeed: 'Pilih minimal satu lokasi', defaultLoc: 'Kantor (default)', del: 'Hapus',
+    confirmDel: 'Hapus lokasi ini? Karyawan yang memakainya kembali ke kantor.', locBad: 'Isi nama dan koordinat yang valid', saved: 'Tersimpan', gettingGps: 'Mengambil lokasi…',
+    cleanTitle: 'Hapus foto lama (Admin)', cleanHint: 'Hanya foto selfie yang dihapus; waktu, jarak, dan status terlambat tetap tersimpan.', cleanDays: 'Hapus foto yang lebih lama dari (hari, min. 7)', cleanBtn: 'Mulai hapus',
+    cleanConfirm: d => 'Hapus semua foto selfie yang lebih lama dari ' + d + ' hari? Tidak bisa dibatalkan.', cleanBad: 'Isi jumlah hari minimal 7', cleanProg: n => 'Terhapus ' + n + ' foto…', cleanDone: n => 'Selesai, ' + n + ' foto dihapus', photoGone: 'Foto dihapus',
+    repTitle: 'Laporan absensi bulanan (Admin)', repMonth: 'Bulan', repName: 'Nama atau no. karyawan (kosong = semua)', repGen: 'Buat laporan', repPrint: 'Cetak / Simpan PDF',
+    repDoc: 'Laporan Absensi Bulanan', colDate: 'Tanggal', colNote: 'Ket.', empName: 'Nama', empNo: 'No.', sumDays: 'Hari hadir', sumLate: 'Terlambat (kali)', sumEarly: 'Pulang awal (kali)',
+    sumInc: 'Hari kurang dari 4 absen', sign: 'Tanda tangan karyawan: ____________    Atasan: ____________', noMatch: 'Karyawan tidak ditemukan', repFail: 'Gagal membuat laporan: ',
+    repLoading: 'Membuat laporan…', repBadMonth: 'Pilih bulan', repCount: n => n + ' karyawan', printedAt: 'Dicetak',
+    noteTitle: 'Tidak absen? Tulis alasan', noteHint: 'Jika tidak sempat absen, tulis alasannya di sini. Hanya untuk hari ini dan 2 hari terakhir.', noteDate: 'Tanggal', noteKind: 'Absen yang terlewat', kindOther: 'Lainnya / seharian',
+    noteText: 'Alasan', noteSave: 'Simpan alasan', noteEmpty: 'Isi alasan', noteRange: 'Hanya bisa untuk hari ini dan 2 hari terakhir', noteListTitle: 'Alasan 7 hari terakhir',
+    windowHint: s => 'Aturan: masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Istirahat ' + s.ae + ', lewat ' + s.aeL + ' dianggap pulang awal. Siang ' + s.psE + '–' + s.ps + ' normal, ' + s.ps + '–' + s.psL + ' terlambat, lewat ' + s.psL + ' mangkir. Pulang sore ' + s.pe + '.', tooLate: s => 'Lewat ' + s.aeL + ', dianggap pulang awal, absen tidak bisa dilakukan', tooEarly: s => 'Absen masuk siang baru bisa mulai ' + s.psE + ' (' + s.psE + '–' + s.ps + ' normal)',
+    tooLateAmIn: s => 'Lewat ' + s.asL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin', tooLatePmIn: s => 'Lewat ' + s.psL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin',
+    schedTitle: 'Pengaturan jam kerja (Admin)', schedHint: 'Ubah jam lalu simpan. Sistem memakai jam ini untuk menentukan terlambat, pulang awal, mangkir, dan boleh tidaknya absen.',
+    schedDefault: 'Jam kerja biasa', schedSpecial: 'Jadwal khusus untuk satu hari', schedSpecialHint: 'Misalnya hari itu makan lebih awal atau pulang lebih awal. Setelah disimpan, hari itu memakai jam baru dan tidak ditandai pulang awal.',
+    schedSave: 'Simpan jam biasa', ovSave: 'Simpan jadwal hari itu', oNote: 'Catatan (boleh kosong)',
+    schedHours: (h, m) => 'Jam kerja per hari ' + h + ' jam ' + m + ' menit', schedNot8: 'bukan 8 jam', schedBad: 'Urutan jam salah, periksa lagi', schedPickDate: 'Pilih tanggal dulu',
+    schedBanner: x => 'Hari ini jadwal khusus: ' + x, schedDel: 'Hapus', schedRecalc: 'Tersimpan, tanda terlambat/pulang awal hari itu dihitung ulang',
+    absentTag: 'Mangkir', missTag: 'Belum absen', allAbsent: 'Mangkir seharian',
+    camOpen: 'Buka kamera', camSnap: 'Ambil foto', camDenied: 'Kamera tidak bisa dibuka, izinkan akses kamera di browser', faceChecking: 'Memeriksa wajah…',
+    faceNone: 'Wajah tidak terdeteksi, hadapkan wajah Anda ke kamera', faceMany: 'Hanya boleh satu orang dalam foto', faceSmall: 'Wajah terlalu kecil, dekatkan kamera', faceLoadFail: 'Deteksi wajah gagal dimuat, periksa jaringan lalu foto ulang',
+    msgTitle: 'Pesan dari admin', msgRead: 'Saya sudah baca', sendTitle: 'Kirim pesan ke karyawan (Admin)', sendHint: 'Hanya karyawan penerima dan Anda yang dapat melihat. Karyawan lain tidak.',
+    msgText: 'Isi pesan', msgSend: 'Kirim', msgSent: 'Pesan terkirim', msgReadTag: 'Dibaca', msgUnreadTag: 'Belum dibaca', msgEmpty: 'Isi pesan', msgLeave: 'Pesan',
+    restTodayTitle: 'Jadwal libur', rtToday: 'Libur hari ini', rtTomorrow: 'Libur besok', noneRest: 'Tidak ada',
+    restToday: 'Hari ini hari libur Anda, tidak perlu absen', myRestTitle: 'Hari libur saya', myRestCount: n => 'Libur bulan ini: ' + n + ' hari (merah)',
+    restTitle: 'Jadwal libur (Admin)', restHint: 'Pilih karyawan dan bulan, ketuk tanggal hingga merah = libur, ketuk lagi untuk batal. Bisa berbeda tiap bulan.', restEmp: 'Karyawan',
+    restCount: n => 'Libur bulan ini: ' + n + ' hari', restTag: 'Libur', sumRest: 'Hari libur',
+    missTitle: 'Peringatan belum absen hari ini', sumHead: 'Ringkasan hari ini', detHead: 'Rincian hari ini', histLink: 'Riwayat anomali (terlambat / pulang awal / belum absen) →', missHint: 'Yang belum absen dan tanpa alasan tercantum di sini. Hari libur dan yang sudah ada alasan tidak dihitung.', allMiss: 'Seharian tidak absen',
+    admNoteTitle: 'Catatan absen admin (Admin)', admNoteHint: 'Setelah diisi, sesi atau hari tersebut tidak lagi memunculkan peringatan belum absen.',
+    noRest: 'Tanpa hari libur tetap', restDay: 'Hari libur', checkMiss: 'Cek absen terlewat',
+    staffTitle: 'Daftar karyawan: ubah nama (Admin)', staffHint: 'Ubah nama lalu simpan. Email login tetap sama, hanya nama tampilan yang berubah.', active: 'Aktif', saveShort: 'Simpan', nameEmpty: 'Isi nama', noDup: 'Nomor karyawan sudah dipakai'
+  }
+};
+let lang = 'both';
+try { lang = localStorage.getItem('lang2') || 'both'; } catch (e) {}
+if (lang !== 'both' && lang !== 'zh' && lang !== 'id') lang = 'both';
+const t = (k, ...a) => {
+  const one = L => { const v = T[L][k]; return typeof v === 'function' ? v(...a) : v; };
+  if (lang === 'both') { const z = one('zh'), i = one('id'); return z === i ? z : z + ' / ' + i; }
+  return one(lang);
+};
+const kindName = k => lang === 'both' ? (KZ[k] || k) + ' / ' + (KI[k] || k) : (lang === 'zh' ? KZ : KI)[k] || k;
+const flagName = f => lang === 'both' ? (FZ[f] || f) + ' / ' + (FI[f] || f) : (lang === 'zh' ? FZ : FI)[f] || f;
+const LANG_LABEL = {both: '中文 + Indonesia', zh: '中文', id: 'Indonesia'};
+
+function applyLang() {
+  document.documentElement.lang = lang === 'id' ? 'id' : 'zh';
+  document.querySelectorAll('[data-i]').forEach(e => { e.textContent = t(e.dataset.i); });
+  document.querySelectorAll('.lgbtn').forEach(b => { b.textContent = LANG_LABEL[lang]; });
+  camLabel();
+  if (me) $('who').textContent = me.full_name + (me.role === 'admin' ? t('adminTag') : '');
+  setBtns(busy);
+  fillNoteKinds();
+  fillAdminNoteKinds();
+  gridLabels(); renderSched();
+  if (me && me.role === 'admin') { showHours('d_'); showHours('o_'); }
+  if (me) { loadToday(); loadLocations(); loadMyRest(); loadMyMsgs(); }
+}
+document.querySelectorAll('.lgbtn').forEach(b => b.onclick = () => {
+  lang = lang === 'both' ? 'zh' : lang === 'zh' ? 'id' : 'both';
+  try { localStorage.setItem('lang2', lang); } catch (e) {}
+  applyLang();
+});
+
+function msg(text, cls) { const e = $('msg'); e.textContent = text || ''; e.className = cls || ''; }
+
+function tick() { $('clk').textContent = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit'}); }
+setInterval(tick, 1000); tick();
+
+$('loginBtn').onclick = async () => {
+  $('lerr').textContent = '';
+  const {error} = await sb.auth.signInWithPassword({email: $('em').value.trim(), password: $('pw').value});
+  if (error) { $('lerr').textContent = t('loginBad'); return; }
+  const {error: ce} = await sb.rpc('claim_session');
+  if (ce) { $('lerr').textContent = t('loginFail') + ce.message; return; }
+  init();
+};
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
+
+async function leave(note) {
+  try { await sb.auth.signOut({scope: 'local'}); } catch (e) {}
+  me = null; photo = null; stopCam();
+  $('auth').hidden = false; $('app').hidden = true;
+  $('lerr').textContent = note || '';
+}
+$('logout').onclick = () => leave('');
+
+$('pwBtn').onclick = async () => {
+  const pw = $('np').value;
+  $('perr').style.color = '';
+  if (pw.length < 6) { $('perr').textContent = t('pwShort'); return; }
+  const {error} = await sb.auth.updateUser({password: pw});
+  $('perr').style.color = error ? '' : 'var(--ok)';
+  $('perr').textContent = error ? t('pwFail') + error.message : t('pwOk');
+  if (!error) $('np').value = '';
+};
+
+async function stillMine() {
+  const {data, error} = await sb.rpc('session_ok');
+  if (error) return true;
+  if (data === false) { await leave(t('kicked')); return false; }
+  return true;
+}
+setInterval(() => { if (me && !busy) stillMine(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) stillMine(); });
+
+async function init() {
+  const {data: {session}} = await sb.auth.getSession();
+  $('auth').hidden = !!session;
+  $('app').hidden = !session;
+  if (!session) return;
+  if (!(await stillMine())) return;
+  const {data: p} = await sb.from('profiles').select('full_name,role,active').eq('id', session.user.id).maybeSingle();
+  if (!p || !p.active) {
+    $('who').textContent = t('inactive');
+    msg(t('noProfile'), 'bad');
+    setBtns(true); return;
+  }
+  me = {id: session.user.id, ...p};
+  $('who').textContent = p.full_name + (p.role === 'admin' ? t('adminTag') : '');
+  $('date').textContent = today();
+  const dAgo = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  $('nDate').min = dAgo(2); $('nDate').max = today();
+  if (!$('nDate').value) $('nDate').value = today();
+  if (!$('myMonth').value) $('myMonth').value = today().slice(0, 7);
+  loadSched();
+  loadToday();
+  loadLocations();
+  loadMyRest();
+  loadMyMsgs();
+  loadSettings();
+  if (me.role !== 'admin') warmFace();
+}
+
+function setBtns(off) {
+  KIND_LIST.forEach(k => {
+    const b = $('b_' + k);
+    b.disabled = off || !!done[k];
+    b.textContent = '';
+    const a = document.createElement('span'); a.textContent = KZ[k] + (done[k] ? ' ✓' : '');
+    const c = document.createElement('small'); c.textContent = KI[k];
+    b.append(a, c);
+  });
+}
+
+async function loadLocations() {
+  const card = $('locCard');
+  $('cleanCard').hidden = !(me && me.role === 'admin');
+  $('repCard').hidden = !(me && me.role === 'admin');
+  $('staffCard').hidden = !(me && me.role === 'admin');
+  $('restCard').hidden = !(me && me.role === 'admin');
+  $('admNoteCard').hidden = !(me && me.role === 'admin');
+  $('sendCard').hidden = !(me && me.role === 'admin');
+  $('schedCard').hidden = !(me && me.role === 'admin');
+  $('histCard').hidden = !(me && me.role === 'admin');
+  if (!$('rsMonth').value) $('rsMonth').value = today().slice(0, 7);
+  if (!$('rMonth').value) $('rMonth').value = today().slice(0, 7);
+  if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  card.hidden = false;
+  loadStaff();
+  const {data: locs} = await sb.from('locations').select('id,name,lat,lng,radius_m').order('created_at');
+  const {data: staff} = await sb.from('profiles').select('id,full_name,employee_no,role,use_company').eq('role', 'employee').order('employee_no');
+  const ul = $('locList'); ul.textContent = '';
+  (locs || []).forEach(l => {
+    const li = document.createElement('li');
+    const sp = document.createElement('span');
+    sp.textContent = l.name + ' · ' + l.radius_m + ' m · ' + Number(l.lat).toFixed(5) + ', ' + Number(l.lng).toFixed(5);
+    const a = document.createElement('a'); a.textContent = t('del'); a.tabIndex = 0;
+    a.onclick = async () => {
+      if (!confirm(t('confirmDel'))) return;
+      const {error} = await sb.from('locations').delete().eq('id', l.id);
+      if (error) $('lmsg').textContent = error.message; else loadLocations();
+    };
+    li.append(sp, a); ul.append(li);
+  });
+  const {data: links} = await sb.from('employee_locations').select('user_id,location_id');
+  const has = {};
+  (links || []).forEach(x => { (has[x.user_id] || (has[x.user_id] = new Set())).add(x.location_id); });
+  const sl = $('staffLoc'); sl.textContent = '';
+  (staff || []).forEach(p => {
+    const li = el('li'); li.style.display = 'block';
+    li.append(el('strong', p.full_name + ' (' + (p.employee_no || '-') + ')'));
+    const box = el('div'); const boxes = [];
+    const mine = has[p.id] || new Set();
+    const noCustom = mine.size === 0;
+    const save = async () => {
+      const useC = boxes.find(b => b.dataset.id === 'company').checked;
+      const ids = boxes.filter(b => b.dataset.id !== 'company' && b.checked).map(b => b.dataset.id);
+      const {error} = await sb.rpc('set_employee_places', {p_user: p.id, p_use_company: useC, p_locations: ids});
+      $('lmsg').style.color = error ? '' : 'var(--ok)';
+      $('lmsg').textContent = error ? t('placesNeed') : t('saved');
+      if (error) loadLocations();
+    };
+    const mk = (label, checked, id) => {
+      const lb = el('label', null, 'chk');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = checked; cb.dataset.id = id; cb.onchange = save;
+      lb.append(cb, document.createTextNode(label));
+      boxes.push(cb); box.append(lb);
+    };
+    mk(t('companyPlace'), noCustom || p.use_company !== false, 'company');
+    (locs || []).forEach(l => mk(l.name, mine.has(l.id), l.id));
+    li.append(box); sl.append(li);
+  });
+}
+
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const SLOT = {am_in: 'am_in', am_out: 'am_out', pm_in: 'pm_in', pm_out: 'pm_out', in: 'am_in', out: 'pm_out'};
+
+function empBlock(p, byDay, noteDay, restSet, y, m, days) {
+  const mm = String(m).padStart(2, '0');
+  const box = el('section', null, 'rp');
+  box.append(el('h2', t('repDoc') + ' · ' + y + '-' + mm));
+  box.append(el('p', t('empName') + ': ' + p.full_name + '     ' + t('empNo') + ': ' + (p.employee_no || '-'), 'rpinfo'));
+  const tb = el('table');
+  const hr = el('tr');
+  [t('colDate'), kindName('am_in'), kindName('am_out'), kindName('pm_in'), kindName('pm_out'), t('colNote')].forEach(h => hr.append(el('th', h)));
+  tb.append(hr);
+  let present = 0, late = 0, early = 0, inc = 0, restN = 0;
+  for (let d = 1; d <= days; d++) {
+    const rec = byDay[y + '-' + mm + '-' + String(d).padStart(2, '0')] || {};
+    const tr = el('tr');
+    const wd = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'id' ? 'id-ID' : 'zh-CN', {weekday: 'short', timeZone: 'UTC'});
+    tr.append(el('td', d + ' ' + wd));
+    const notes = [];
+    KIND_LIST.forEach(k => {
+      const r = rec[k];
+      const td = el('td', r ? hm(r.created_at) : '');
+      if (r && r.flag) {
+        td.className = 'rbad';
+        notes.push(kindName(k) + flagName(r.flag));
+        if (r.flag === 'late') late++; else early++;
+      }
+      tr.append(td);
+    });
+    const cnt = KIND_LIST.filter(k => rec[k]).length;
+    if (cnt) { present++; if (cnt < 4) inc++; }
+    if (restSet.has(y + '-' + mm + '-' + String(d).padStart(2, '0'))) { notes.push(t('restTag')); restN++; }
+    (noteDay[y + '-' + mm + '-' + String(d).padStart(2, '0')] || []).forEach(n => notes.push((n.kind === 'other' ? t('kindOther') : kindName(n.kind)) + ': ' + n.note));
+    tr.append(el('td', notes.join('; ')));
+    tb.append(tr);
+  }
+  box.append(tb);
+  box.append(el('p', t('sumDays') + ': ' + present + '    ' + t('sumLate') + ': ' + late + '    ' + t('sumEarly') + ': ' + early + '    ' + t('sumInc') + ': ' + inc + '    ' + t('sumRest') + ': ' + restN, 'rpsum'));
+  box.append(el('p', t('sign'), 'rpsign'));
+  box.append(el('p', t('printedAt') + ': ' + new Date().toLocaleString('en-GB', {timeZone: tz}) + ' WIB', 'rpfoot'));
+  return box;
+}
+
+async function buildReport() {
+  const out = $('rmsg'), wrap = $('reportWrap');
+  out.style.color = ''; out.textContent = t('repLoading');
+  const mv = $('rMonth').value;
+  if (!/^\d{4}-\d{2}$/.test(mv)) { out.textContent = t('repBadMonth'); return false; }
+  const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7));
+  const days = new Date(y, m, 0).getDate();
+  const from = mv + '-01', to = mv + '-' + String(days).padStart(2, '0');
+  const q = $('rName').value.trim().toLowerCase();
+  try {
+    const {data: ps, error: pe} = await sb.from('profiles').select('id,full_name,employee_no,role,active').order('employee_no');
+    if (pe) throw pe;
+    let rows = [];
+    for (let i = 0; i < 30; i++) {
+      const {data, error} = await sb.from('attendance').select('user_id,kind,flag,work_date,created_at')
+        .gte('work_date', from).lte('work_date', to).order('created_at').range(i * 1000, i * 1000 + 999);
+      if (error) throw error;
+      rows = rows.concat(data);
+      if (data.length < 1000) break;
+    }
+    const {data: nts, error: ne} = await sb.from('attendance_notes').select('user_id,work_date,kind,note').gte('work_date', from).lte('work_date', to);
+    if (ne) throw ne;
+    const nby = {};
+    (nts || []).forEach(n => {
+      const u = nby[n.user_id] || (nby[n.user_id] = {});
+      (u[n.work_date] || (u[n.work_date] = [])).push(n);
+    });
+    const {data: rds, error: re2} = await sb.from('rest_days').select('user_id,rest_date').gte('rest_date', from).lte('rest_date', to);
+    if (re2) throw re2;
+    const rby = {};
+    (rds || []).forEach(r => { (rby[r.user_id] || (rby[r.user_id] = new Set())).add(r.rest_date); });
+    const by = {};
+    rows.forEach(r => {
+      const k = SLOT[r.kind]; if (!k) return;
+      const u = by[r.user_id] || (by[r.user_id] = {});
+      const dd = u[r.work_date] || (u[r.work_date] = {});
+      if (!dd[k]) dd[k] = r;
+    });
+    const list = ps.filter(p =>
+      (!q || (p.full_name || '').toLowerCase().includes(q) || (p.employee_no || '').toLowerCase().includes(q)) &&
+      (by[p.id] || (p.role === 'employee' && p.active)));
+    wrap.textContent = '';
+    if (!list.length) { wrap.hidden = true; out.textContent = t('noMatch'); return false; }
+    list.forEach(p => wrap.append(empBlock(p, by[p.id] || {}, nby[p.id] || {}, rby[p.id] || new Set(), y, m, days)));
+    wrap.hidden = false;
+    out.style.color = 'var(--ok)'; out.textContent = t('repCount', list.length);
+    return true;
+  } catch (e) {
+    wrap.hidden = true; out.textContent = t('repFail') + e.message; return false;
+  }
+}
+$('repGen').onclick = async () => { if (await buildReport()) $('reportWrap').scrollIntoView({behavior: 'smooth'}); };
+$('repPrint').onclick = async () => { if (await buildReport()) window.print(); };
+
+$('cleanBtn').onclick = async () => {
+  const days = parseInt($('cDays').value, 10), out = $('cmsg');
+  out.style.color = '';
+  if (!days || days < 7) { out.textContent = t('cleanBad'); return; }
+  if (!confirm(t('cleanConfirm', days))) return;
+  const cutoff = new Date(Date.now() - days * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  $('cleanBtn').disabled = true;
+  let n = 0;
+  try {
+    for (let i = 0; i < 200; i++) {
+      const {data: rows, error} = await sb.from('attendance').select('photo_path').lt('work_date', cutoff).neq('photo_path', '').limit(100);
+      if (error) throw error;
+      if (!rows.length) break;
+      const paths = rows.map(r => r.photo_path);
+      const {error: re} = await sb.storage.from('attendance-selfies').remove(paths);
+      if (re) throw re;
+      const {error: ce} = await sb.rpc('clear_photo_paths', {p_paths: paths});
+      if (ce) throw ce;
+      n += paths.length;
+      out.textContent = t('cleanProg', n);
+    }
+    out.style.color = 'var(--ok)'; out.textContent = t('cleanDone', n);
+  } catch (e) { out.textContent = e.message; }
+  $('cleanBtn').disabled = false;
+};
+
+$('useHere').onclick = async () => {
+  $('lmsg').style.color = ''; $('lmsg').textContent = t('gettingGps');
+  try {
+    const c = await gps();
+    $('lLat').value = c.latitude.toFixed(6); $('lLng').value = c.longitude.toFixed(6);
+    $('lmsg').textContent = '±' + Math.round(c.accuracy) + ' m';
+  } catch (e) { $('lmsg').textContent = e.message; }
+};
+$('saveLoc').onclick = async () => {
+  const name = $('lName').value.trim(), lat = parseFloat($('lLat').value), lng = parseFloat($('lLng').value), r = parseInt($('lRad').value, 10) || 100;
+  $('lmsg').style.color = '';
+  if (!name || !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { $('lmsg').textContent = t('locBad'); return; }
+  const {error} = await sb.from('locations').insert({name: name, lat: lat, lng: lng, radius_m: r});
+  if (error) { $('lmsg').textContent = error.message; return; }
+  $('lName').value = ''; $('lLat').value = ''; $('lLng').value = '';
+  $('lmsg').style.color = 'var(--ok)'; $('lmsg').textContent = t('saved');
+  loadLocations();
+};
+
+function fillNoteKinds() {
+  const sel = $('nKind'), cur = sel.value;
+  sel.textContent = '';
+  KIND_LIST.concat(['other']).forEach(k => {
+    const o = document.createElement('option'); o.value = k;
+    o.textContent = k === 'other' ? t('kindOther') : kindName(k);
+    sel.append(o);
+  });
+  if (cur) sel.value = cur;
+}
+
+function fillAdminNoteKinds() {
+  const sel = $('anKind');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.textContent = '';
+  KIND_LIST.concat(['other']).forEach(k => {
+    const o = document.createElement('option'); o.value = k;
+    o.textContent = k === 'other' ? t('kindOther') : kindName(k);
+    sel.append(o);
+  });
+  if (cur) sel.value = cur;
+}
+
+async function loadNotes() {
+  if (!me) return;
+  const d = new Date(Date.now() - 6 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const {data: rows} = await sb.from('attendance_notes').select('user_id,work_date,kind,note').gte('work_date', d).order('work_date', {ascending: false});
+  const {data: ps} = await sb.from('profiles').select('id,full_name');
+  const names = Object.fromEntries((ps || []).map(p => [p.id, p.full_name]));
+  const ul = $('noteList'); ul.textContent = '';
+  (rows || []).forEach(r => {
+    const li = document.createElement('li');
+    li.textContent = r.work_date.slice(5) + ' ' + (names[r.user_id] || t('staff')) + ' · ' + (r.kind === 'other' ? t('kindOther') : kindName(r.kind)) + ': ' + r.note;
+    ul.append(li);
+  });
+}
+
+$('noteBtn').onclick = async () => {
+  const out = $('nmsg'); out.style.color = '';
+  const note = $('nText').value.trim();
+  if (!note) { out.textContent = t('noteEmpty'); return; }
+  const {error} = await sb.rpc('save_attendance_note', {p_date: $('nDate').value, p_kind: $('nKind').value, p_note: note});
+  if (error) { out.textContent = /range/i.test(error.message) ? t('noteRange') : error.message; return; }
+  out.style.color = 'var(--ok)'; out.textContent = t('saved');
+  $('nText').value = '';
+  loadNotes();
+};
+
+async function loadStaff() {
+  const {data: staff, error} = await sb.from('profiles').select('id,full_name,employee_no,active,check_missing').eq('role', 'employee').order('employee_no');
+  const ul = $('staffEdit'); ul.textContent = '';
+  if (error) { $('smsg').textContent = error.message; return; }
+  (staff || []).forEach(p => {
+    const li = el('li'); li.style.display = 'block';
+    const name = document.createElement('input'); name.type = 'text'; name.value = p.full_name || ''; name.maxLength = 60;
+    const row = el('div', null, 'row'); row.style.cssText = 'align-items:center;margin-top:8px;gap:8px';
+    const no = document.createElement('input'); no.type = 'text'; no.value = p.employee_no || ''; no.placeholder = t('empNo'); no.maxLength = 20;
+    const lb = el('label', null, 'chk'); lb.style.cssText = 'margin:0;flex:none';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!p.active;
+    lb.append(cb, document.createTextNode(t('active')));
+    const btn = el('button', t('saveShort')); btn.style.cssText = 'width:auto;flex:none;padding:10px 14px';
+    row.append(no, lb, btn);
+    const row2 = el('div', null, 'row'); row2.style.cssText = 'align-items:center;margin-top:8px;gap:8px';
+    const lb2 = el('label', null, 'chk'); lb2.style.cssText = 'margin:0;flex:none';
+    const cc = document.createElement('input'); cc.type = 'checkbox'; cc.checked = p.check_missing !== false;
+    lb2.append(cc, document.createTextNode(t('checkMiss')));
+    row2.append(lb2);
+    btn.onclick = async () => {
+      const out = $('smsg'); out.style.color = '';
+      if (!name.value.trim()) { out.textContent = t('nameEmpty'); return; }
+      const {error: ue} = await sb.rpc('update_employee', {p_user: p.id, p_name: name.value, p_no: no.value, p_active: cb.checked});
+      if (ue) { out.textContent = /duplicate/i.test(ue.message) ? t('noDup') : ue.message; return; }
+      const {error: pe} = await sb.rpc('set_employee_check', {p_user: p.id, p_check: cc.checked});
+      if (pe) { out.textContent = pe.message; return; }
+      out.style.color = 'var(--ok)'; out.textContent = t('saved');
+      loadToday(); loadLocations();
+    };
+    li.append(name, row, row2); ul.append(li);
+  });
+  const rsel = $('rEmp'), cur = rsel.value;
+  rsel.textContent = '';
+  (staff || []).filter(p => p.active).forEach(p => {
+    const o = document.createElement('option'); o.value = p.id;
+    o.textContent = p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '');
+    rsel.append(o);
+  });
+  if (cur) rsel.value = cur;
+  const msel = $('mEmp'), mcur = msel.value;
+  msel.textContent = '';
+  (staff || []).filter(p => p.active).forEach(p => {
+    const o = document.createElement('option'); o.value = p.id;
+    o.textContent = p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '');
+    msel.append(o);
+  });
+  if (mcur) msel.value = mcur;
+  const ansel = $('anEmp'), acur = ansel.value;
+  ansel.textContent = '';
+  (staff || []).filter(p => p.active).forEach(p => {
+    const o = document.createElement('option'); o.value = p.id;
+    o.textContent = p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '');
+    ansel.append(o);
+  });
+  if (acur) ansel.value = acur;
+  if (!$('anDate').value) $('anDate').value = today();
+  if (!$('anKind').options.length) fillAdminNoteKinds();
+  drawRest();
+  loadSent();
+  loadAdminNotes();
+}
+
+async function loadAdminNotes() {
+  if (!me || me.role !== 'admin') return;
+  const d = new Date(Date.now() - 14 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const {data: rows} = await sb.from('admin_attendance_notes')
+    .select('id,user_id,work_date,kind,note').gte('work_date', d).order('work_date', {ascending: false});
+  const {data: ps} = await sb.from('profiles').select('id,full_name');
+  const names = Object.fromEntries((ps || []).map(p => [p.id, p.full_name]));
+  const ul = $('anList'); ul.textContent = '';
+  (rows || []).forEach(r => {
+    const li = document.createElement('li');
+    const sp = document.createElement('span');
+    sp.textContent = r.work_date.slice(5) + ' ' + (names[r.user_id] || t('staff')) + ' · ' + (r.kind === 'other' ? t('kindOther') : kindName(r.kind)) + ': ' + r.note;
+    const a = document.createElement('a'); a.textContent = t('del'); a.tabIndex = 0;
+    a.onclick = async () => {
+      await sb.from('admin_attendance_notes').delete().eq('id', r.id);
+      loadAdminNotes(); loadMissing();
+    };
+    li.append(sp, a); ul.append(li);
+  });
+}
+
+$('anSave').onclick = async () => {
+  const out = $('anmsg'); out.style.color = '';
+  const uid = $('anEmp').value, d = $('anDate').value, kind = $('anKind').value, note = $('anText').value.trim();
+  if (!uid || !d || !note) { out.textContent = t('noteEmpty'); return; }
+  const {error} = await sb.from('admin_attendance_notes').upsert(
+    {user_id: uid, work_date: d, kind: kind, note: note, created_by: me.id},
+    {onConflict: 'user_id,work_date,kind'}
+  );
+  if (error) { out.textContent = error.message; return; }
+  $('anText').value = '';
+  out.style.color = 'var(--ok)'; out.textContent = t('saved');
+  loadAdminNotes(); loadMissing();
+};
+
+function wdShort(i, loc) { return new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(loc, {weekday: 'short', timeZone: 'UTC'}); }
+
+async function drawRest() {
+  const uid = $('rEmp').value, mv = $('rsMonth').value, grid = $('restGrid');
+  grid.textContent = '';
+  if (!uid || !/^\d{4}-\d{2}$/.test(mv)) { $('rsCount').textContent = ''; return; }
+  const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7)), days = new Date(y, m, 0).getDate();
+  const {data, error} = await sb.from('rest_days').select('rest_date').eq('user_id', uid).gte('rest_date', mv + '-01').lte('rest_date', mv + '-' + String(days).padStart(2, '0'));
+  if (error) { $('rsmsg').textContent = error.message; return; }
+  const set = new Set((data || []).map(r => r.rest_date));
+  for (let i = 0; i < 7; i++) {
+    const wh = el('div', null, 'wh');
+    if (lang === 'both') { wh.append(wdShort(i, 'zh-CN'), document.createElement('br'), wdShort(i, 'id-ID')); }
+    else wh.textContent = wdShort(i, lang === 'id' ? 'id-ID' : 'zh-CN');
+    grid.append(wh);
+  }
+  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  for (let i = 0; i < first; i++) grid.append(el('div'));
+  const upd = () => { $('rsCount').textContent = t('restCount', grid.querySelectorAll('.rest').length); };
+  for (let d = 1; d <= days; d++) {
+    const ds = mv + '-' + String(d).padStart(2, '0');
+    const b = el('button', String(d), 'dayb' + (set.has(ds) ? ' rest' : '') + (ds === today() ? ' today' : ''));
+    b.onclick = async () => {
+      const on = b.classList.contains('rest');
+      const {error: e2} = on
+        ? await sb.from('rest_days').delete().eq('user_id', uid).eq('rest_date', ds)
+        : await sb.from('rest_days').insert({user_id: uid, rest_date: ds});
+      $('rsmsg').textContent = '';
+      if (e2) { $('rsmsg').textContent = e2.message; return; }
+      b.classList.toggle('rest'); upd(); loadMissing(); loadRestToday();
+    };
+    grid.append(b);
+  }
+  upd();
+}
+$('rEmp').onchange = drawRest;
+$('rsMonth').onchange = drawRest;
+
+function wdName(i) {
+  const f = loc => new Date(Date.UTC(2024, 0, 7 + i)).toLocaleDateString(loc, {weekday: 'long', timeZone: 'UTC'});
+  return lang === 'both' ? f('zh-CN') + ' / ' + f('id-ID') : f(lang === 'id' ? 'id-ID' : 'zh-CN');
+}
+
+async function loadMissing() {
+  const card = $('missCard');
+  if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  const dAgo = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const from = dAgo(0), todayS = today();
+  const {data: ps} = await sb.from('profiles').select('id,full_name,active,created_at,check_missing').eq('role', 'employee');
+  const {data: rows} = await sb.from('attendance').select('user_id,kind,work_date').gte('work_date', from);
+  const {data: nts} = await sb.from('attendance_notes').select('user_id,work_date,kind').gte('work_date', from);
+  const {data: rds} = await sb.from('rest_days').select('user_id,rest_date').gte('rest_date', from).lte('rest_date', todayS);
+  const {data: ants} = await sb.from('admin_attendance_notes').select('user_id,work_date,kind').gte('work_date', from).lte('work_date', todayS);
+  const restSet = new Set((rds || []).map(r => r.user_id + '|' + r.rest_date));
+  const have = {}, noted = {}, admNoted = {};
+  (rows || []).forEach(r => { const k = SLOT[r.kind]; if (!k) return; (have[r.user_id + '|' + r.work_date] || (have[r.user_id + '|' + r.work_date] = new Set())).add(k); });
+  (nts || []).forEach(n => { (noted[n.user_id + '|' + n.work_date] || (noted[n.user_id + '|' + n.work_date] = new Set())).add(n.kind); });
+  (ants || []).forEach(n => { (admNoted[n.user_id + '|' + n.work_date] || (admNoted[n.user_id + '|' + n.work_date] = new Set())).add(n.kind); });
+  const hhmm = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
+  const nowMin = hhmm[0] * 60 + hhmm[1];
+  const sch = schedInfo(todayS);
+  const DUE = {am_in: sch.as + 16, am_out: sch.ae + 16, pm_in: sch.ps + 16, pm_out: sch.pe + 60};
+  const items = [];
+  for (let n = 0; n <= 0; n++) {
+    const ds = dAgo(n);
+    (ps || []).forEach(p => {
+      if (!p.active || p.check_missing === false) return;
+      if (ds < new Date(p.created_at).toLocaleDateString('en-CA', {timeZone: tz})) return;
+      if (restSet.has(p.id + '|' + ds)) return;
+      const h = have[p.id + '|' + ds] || new Set(), nt = noted[p.id + '|' + ds] || new Set(), an = admNoted[p.id + '|' + ds] || new Set();
+      if (nt.has('other') || an.has('other')) return;
+      const gone = k => h.has(k) || nt.has(k) || an.has(k);
+      const due = k => ds < todayS || nowMin >= DUE[k];
+      const parts = [];
+      if (!gone('am_in') && due('am_in')) parts.push({k: 'am_in', c: 'absent'});
+      else if (!gone('am_out') && due('am_out')) parts.push({k: 'am_out', c: 'early'});
+      if (!gone('pm_in') && due('pm_in')) parts.push({k: 'pm_in', c: 'absent'});
+      else if (!gone('pm_out') && due('pm_out')) parts.push({k: 'pm_out', c: 'miss'});
+      if (parts.length) items.push({ds: ds, name: p.full_name, parts: parts});
+    });
+  }
+  const ul = $('missList'); ul.textContent = '';
+  card.hidden = !items.length;
+  items.forEach(it => {
+    const li = document.createElement('li');
+    const allAbs = it.parts.length === 2 && it.parts.every(x => x.c === 'absent');
+    li.textContent = it.ds.slice(5) + ' ' + it.name + ': ' + (allAbs ? t('allAbsent') : it.parts.map(x => (x.c === 'absent' ? t('absentTag') : x.c === 'early' ? flagName('early') : t('missTag')) + ' ' + kindName(x.k)).join(', '));
+    ul.append(li);
+  });
+}
+
+async function loadMyRest() {
+  if (!me) return;
+  const {data} = await sb.from('rest_days').select('rest_date').eq('user_id', me.id).eq('rest_date', today());
+  const b = $('restBanner');
+  b.hidden = !(data && data.length);
+  b.textContent = t('restToday');
+  $('myRestCard').hidden = me.role === 'admin';
+  if (me.role !== 'admin') drawMyRest();
+}
+
+async function drawMyRest() {
+  const mv = $('myMonth').value, grid = $('myGrid');
+  grid.textContent = '';
+  if (!me || !/^\d{4}-\d{2}$/.test(mv)) { $('myCount').textContent = ''; return; }
+  const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7)), days = new Date(y, m, 0).getDate();
+  const {data} = await sb.from('rest_days').select('rest_date').eq('user_id', me.id).gte('rest_date', mv + '-01').lte('rest_date', mv + '-' + String(days).padStart(2, '0'));
+  const set = new Set((data || []).map(r => r.rest_date));
+  for (let i = 0; i < 7; i++) {
+    const wh = el('div', null, 'wh');
+    if (lang === 'both') { wh.append(wdShort(i, 'zh-CN'), document.createElement('br'), wdShort(i, 'id-ID')); }
+    else wh.textContent = wdShort(i, lang === 'id' ? 'id-ID' : 'zh-CN');
+    grid.append(wh);
+  }
+  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  for (let i = 0; i < first; i++) grid.append(el('div'));
+  for (let d = 1; d <= days; d++) {
+    const ds = mv + '-' + String(d).padStart(2, '0');
+    grid.append(el('div', String(d), 'dayb' + (set.has(ds) ? ' rest' : '') + (ds === today() ? ' today' : '')));
+  }
+  $('myCount').textContent = t('myRestCount', set.size);
+}
+$('myMonth').onchange = drawMyRest;
+
+async function loadRestToday() {
+  const card = $('restTodayCard');
+  if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  const t0 = today();
+  const t1 = new Date(Date.now() + 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const {data: rows} = await sb.from('rest_days').select('user_id,rest_date').in('rest_date', [t0, t1]);
+  const {data: ps} = await sb.from('profiles').select('id,full_name,active').eq('role', 'employee');
+  const names = Object.fromEntries((ps || []).filter(p => p.active).map(p => [p.id, p.full_name]));
+  const pick = d => (rows || []).filter(r => r.rest_date === d && names[r.user_id]).map(r => names[r.user_id]).join(', ') || t('noneRest');
+  $('rtToday').textContent = t('rtToday') + ': ' + pick(t0);
+  $('rtTomorrow').textContent = t('rtTomorrow') + ': ' + pick(t1);
+  card.hidden = false;
+}
+
+async function loadMyMsgs() {
+  if (!me || me.role === 'admin') { $('msgCard').hidden = true; return; }
+  const {data} = await sb.from('admin_messages').select('id,body,created_at,read_at').eq('user_id', me.id).order('created_at', {ascending: false}).limit(10);
+  const ul = $('msgList'); ul.textContent = '';
+  $('msgCard').hidden = !(data && data.length);
+  (data || []).forEach(m => {
+    const li = document.createElement('li'); li.style.display = 'block';
+    li.textContent = new Date(m.created_at).toLocaleDateString('en-CA', {timeZone: tz}).slice(5) + ' ' + m.body;
+    if (!m.read_at) { li.style.color = 'var(--bad)'; li.style.fontWeight = '700'; }
+    ul.append(li);
+  });
+  $('msgRead').hidden = !(data || []).some(m => !m.read_at);
+}
+$('msgRead').onclick = async () => { await sb.rpc('mark_messages_read'); loadMyMsgs(); };
+
+async function loadSent() {
+  if (!me || me.role !== 'admin') return;
+  const {data: rows} = await sb.from('admin_messages').select('id,user_id,body,created_at,read_at').order('created_at', {ascending: false}).limit(20);
+  const {data: ps} = await sb.from('profiles').select('id,full_name');
+  const names = Object.fromEntries((ps || []).map(p => [p.id, p.full_name]));
+  const ul = $('sentList'); ul.textContent = '';
+  (rows || []).forEach(m => {
+    const li = document.createElement('li');
+    const sp = document.createElement('span');
+    sp.textContent = new Date(m.created_at).toLocaleDateString('en-CA', {timeZone: tz}).slice(5) + ' ' + (names[m.user_id] || t('staff')) + ' [' + t(m.read_at ? 'msgReadTag' : 'msgUnreadTag') + ']: ' + m.body;
+    const a = document.createElement('a'); a.textContent = t('del'); a.tabIndex = 0;
+    a.onclick = async () => { await sb.from('admin_messages').delete().eq('id', m.id); loadSent(); };
+    li.append(sp, a); ul.append(li);
+  });
+}
+$('mSend').onclick = async () => {
+  const out = $('mmsg'); out.style.color = '';
+  const body = $('mText').value.trim(), uid = $('mEmp').value;
+  if (!body || !uid) { out.textContent = t('msgEmpty'); return; }
+  const {error} = await sb.from('admin_messages').insert({user_id: uid, body: body});
+  if (error) { out.textContent = error.message; return; }
+  $('mText').value = ''; out.style.color = 'var(--ok)'; out.textContent = t('saved');
+  loadSent();
+};
+
+/* ---------- work schedule ---------- */
+let SCHED_DEF = {am_start: '07:30', am_end: '11:30', pm_start: '13:30', pm_end: '17:30'};
+let SCHED_OV = {};
+const SK = ['am_start', 'am_end', 'pm_start', 'pm_end'], SKIND = ['am_in', 'am_out', 'pm_in', 'pm_out'];
+const mins = s => { const p = String(s).split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function schedFor(ds) { return SCHED_OV[ds] || SCHED_DEF; }
+function schedInfo(ds) {
+  const s = schedFor(ds), as = mins(s.am_start), ae = mins(s.am_end), ps = mins(s.pm_start), pe = mins(s.pm_end);
+  return {as: as, ae: ae, ps: ps, pe: pe, S: {as: hhmm(as), asL: hhmm(as + 15), ae: hhmm(ae), aeL: hhmm(ae + 15), psE: hhmm(ps - 15), ps: hhmm(ps), psL: hhmm(ps + 15), pe: hhmm(pe)}};
+}
+function buildGrid(box, prefix) {
+  box.textContent = '';
+  SK.forEach((k, i) => {
+    const w = el('div'), lb = el('label'), inp = document.createElement('input');
+    inp.type = 'time'; inp.id = prefix + k; lb.htmlFor = inp.id; lb.dataset.kind = SKIND[i];
+    inp.oninput = () => showHours(prefix);
+    w.append(lb, inp); box.append(w);
+  });
+}
+function gridLabels() { document.querySelectorAll('#defGrid label, #ovGrid label').forEach(l => { l.textContent = kindName(l.dataset.kind); }); }
+function readGrid(prefix) { const o = {}; SK.forEach(k => { o[k] = $(prefix + k).value; }); return o; }
+function gridOk(v) {
+  if (SK.some(k => !v[k])) return false;
+  return mins(v.am_start) < mins(v.am_end) && mins(v.am_end) < mins(v.pm_start) && mins(v.pm_start) < mins(v.pm_end);
+}
+function showHours(prefix) {
+  const v = readGrid(prefix), out = $(prefix === 'd_' ? 'dHours' : 'oHours');
+  if (SK.some(k => !v[k])) { out.textContent = ''; return; }
+  if (!gridOk(v)) { out.textContent = t('schedBad'); out.style.color = 'var(--bad)'; return; }
+  const tot = (mins(v.am_end) - mins(v.am_start)) + (mins(v.pm_end) - mins(v.pm_start));
+  out.textContent = t('schedHours', Math.floor(tot / 60), tot % 60) + (tot === 480 ? '' : ' · ' + t('schedNot8'));
+  out.style.color = tot === 480 ? '' : 'var(--bad)';
+}
+function renderSched() {
+  $('winHint').textContent = t('windowHint', schedInfo(today()).S);
+  const ov = SCHED_OV[today()], b = $('schedBanner');
+  b.hidden = !ov;
+  if (ov) b.textContent = t('schedBanner', ov.am_start + '–' + ov.am_end + ', ' + ov.pm_start + '–' + ov.pm_end + (ov.note ? ' (' + ov.note + ')' : ''));
+}
+function fillOverrideForm() {
+  const d = $('oDate').value, base = SCHED_OV[d] || SCHED_DEF;
+  SK.forEach(k => { $('o_' + k).value = base[k]; });
+  $('oNote').value = (SCHED_OV[d] && SCHED_OV[d].note) || '';
+  showHours('o_');
+}
+function renderOvList() {
+  const ul = $('ovList'); ul.textContent = '';
+  Object.keys(SCHED_OV).sort().reverse().forEach(d => {
+    const o = SCHED_OV[d], li = el('li');
+    li.append(el('span', d.slice(5) + ' · ' + o.am_start + '–' + o.am_end + ', ' + o.pm_start + '–' + o.pm_end + (o.note ? ' (' + o.note + ')' : '')));
+    const a = el('a', t('schedDel')); a.tabIndex = 0;
+    a.onclick = async () => {
+      await sb.from('schedule_overrides').delete().eq('work_date', d);
+      await sb.rpc('recalc_flags', {p_date: d});
+      loadSched(); loadToday();
+    };
+    li.append(a); ul.append(li);
+  });
+}
+function fillSched() {
+  SK.forEach(k => { $('d_' + k).value = SCHED_DEF[k]; });
+  showHours('d_');
+  if (!$('oDate').value) $('oDate').value = today();
+  fillOverrideForm();
+  renderOvList();
+}
+async function loadSched() {
+  const {data: d} = await sb.from('schedule_default').select('am_start,am_end,pm_start,pm_end').eq('id', true).maybeSingle();
+  if (d) SK.forEach(k => { SCHED_DEF[k] = String(d[k]).slice(0, 5); });
+  const from = new Date(Date.now() - 60 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const {data: ov} = await sb.from('schedule_overrides').select('work_date,am_start,am_end,pm_start,pm_end,note').gte('work_date', from);
+  SCHED_OV = {};
+  (ov || []).forEach(o => { const r = {note: o.note || ''}; SK.forEach(k => { r[k] = String(o[k]).slice(0, 5); }); SCHED_OV[o.work_date] = r; });
+  renderSched();
+  if (me && me.role === 'admin') fillSched();
+}
+$('dSave').onclick = async () => {
+  const out = $('smsg2'); out.style.color = '';
+  const v = readGrid('d_');
+  if (!gridOk(v)) { out.textContent = t('schedBad'); return; }
+  const {error} = await sb.from('schedule_default').upsert(Object.assign({id: true}, v));
+  if (error) { out.textContent = error.message; return; }
+  out.style.color = 'var(--ok)'; out.textContent = t('saved'); loadSched();
+};
+$('oSave').onclick = async () => {
+  const out = $('smsg2'); out.style.color = '';
+  const v = readGrid('o_'), d = $('oDate').value;
+  if (!d) { out.textContent = t('schedPickDate'); return; }
+  if (!gridOk(v)) { out.textContent = t('schedBad'); return; }
+  const {error} = await sb.from('schedule_overrides').upsert(Object.assign({work_date: d, note: $('oNote').value.trim() || null}, v), {onConflict: 'work_date'});
+  if (error) { out.textContent = error.message; return; }
+  await sb.rpc('recalc_flags', {p_date: d});
+  out.style.color = 'var(--ok)'; out.textContent = t('schedRecalc'); loadSched(); loadToday();
+};
+
+async function loadAlerts() {
+  const card = $('alertCard');
+  if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  loadMissing();
+  loadRestToday();
+  const d = today();
+  const {data: rows} = await sb.from('attendance')
+    .select('user_id,kind,flag,work_date,created_at')
+    .not('flag', 'is', null).gte('work_date', d).order('created_at', {ascending: false});
+  const {data: ps} = await sb.from('profiles').select('id,full_name');
+  const names = Object.fromEntries((ps || []).map(p => [p.id, p.full_name]));
+  const ul = $('alerts'); ul.textContent = '';
+  card.hidden = !(rows && rows.length);
+  const cnt = {};
+  (rows || []).forEach(r => { const c = cnt[r.user_id] || (cnt[r.user_id] = {late: 0, early: 0}); c[r.flag] = (c[r.flag] || 0) + 1; });
+  if (rows && rows.length) { const h = document.createElement('li'); h.style.cssText = 'display:block;color:var(--mu);font-size:13px'; h.textContent = t('sumHead'); ul.append(h); }
+  Object.keys(cnt).sort((x, y) => cnt[y].late + cnt[y].early - cnt[x].late - cnt[x].early).forEach(uid => {
+    const li = document.createElement('li'); li.style.fontWeight = '700';
+    li.textContent = (names[uid] || t('staff')) + ': ' + t('sumLate') + ' ' + cnt[uid].late + ', ' + t('sumEarly') + ' ' + cnt[uid].early;
+    ul.append(li);
+  });
+  if (rows && rows.length) { const h = document.createElement('li'); h.style.cssText = 'display:block;color:var(--mu);font-size:13px'; h.textContent = t('detHead'); ul.append(h); }
+  (rows || []).forEach(r => {
+    const li = document.createElement('li');
+    const sp = document.createElement('span');
+    sp.textContent = r.work_date.slice(5) + ' ' + (names[r.user_id] || t('staff')) + ' ' + kindName(r.kind) + ' ' + hm(r.created_at) + ' ' + flagName(r.flag);
+    const a = document.createElement('a'); a.textContent = t('msgLeave'); a.tabIndex = 0;
+    a.onclick = () => {
+      $('sendCard').open = true; $('mEmp').value = r.user_id;
+      $('mText').value = r.work_date.slice(5) + ' ' + (KZ[r.kind] || r.kind) + (FZ[r.flag] || '') + '，请准时打卡。 / ' + (KI[r.kind] || r.kind) + ' ' + (FI[r.flag] || '') + ', mohon absen tepat waktu.';
+      $('sendCard').scrollIntoView({behavior: 'smooth'});
+    };
+    li.append(sp, a); ul.append(li);
+  });
+}
+
+async function loadToday() {
+  if (!me) return;
+  const {data: rows, error} = await sb.from('attendance')
+    .select('user_id,kind,flag,created_at,distance_m,photo_path')
+    .eq('work_date', today()).order('created_at');
+  if (error) { msg(t('loadFail') + error.message, 'bad'); return; }
+  const {data: ps} = await sb.from('profiles').select('id,full_name');
+  const names = Object.fromEntries((ps || []).map(p => [p.id, p.full_name]));
+  done = {};
+  rows.filter(r => r.user_id === me.id).forEach(r => done[r.kind] = true);
+  setBtns(busy);
+  loadAlerts();
+  loadNotes();
+  const ul = $('list'); ul.textContent = '';
+  if (!rows.length) { const li = document.createElement('li'); li.textContent = t('none'); ul.append(li); return; }
+  rows.forEach(r => {
+    const li = document.createElement('li');
+    const l = document.createElement('span');
+    l.textContent = (names[r.user_id] || t('staff')) + ' ' + kindName(r.kind) + ' ' + hm(r.created_at) + t('meters', Math.round(r.distance_m));
+    if (r.flag) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = flagName(r.flag); l.append(g); }
+    if (!r.photo_path) { const g2 = document.createElement('span'); g2.textContent = t('photoGone'); li.append(l, g2); ul.append(li); return; }
+    const a = document.createElement('a'); a.textContent = t('photoLink'); a.tabIndex = 0;
+    a.onclick = async () => {
+      const {data, error} = await sb.storage.from('attendance-selfies').createSignedUrl(r.photo_path, 120);
+      if (error) msg(t('photoFail') + error.message, 'bad'); else window.open(data.signedUrl, '_blank');
+    };
+    li.append(l, a); ul.append(li);
+  });
+}
+
+let stream = null, camMode = 'open', faceDet = null, faceLoading = null, FACE_REQUIRED = true;
+const FACE_JS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+
+function camLabel() { $('camBtn').textContent = camMode === 'snap' ? t('camSnap') : t(photo ? 'repick' : 'camOpen'); }
+
+async function loadFace() {
+  let m;
+  try { m = await import(FACE_JS + '/+esm'); } catch (e) { m = await import(FACE_JS + '/vision_bundle.mjs'); }
+  const vision = await m.FilesetResolver.forVisionTasks(FACE_JS + '/wasm');
+  faceDet = await m.FaceDetector.createFromOptions(vision, {
+    baseOptions: {modelAssetPath: FACE_MODEL}, runningMode: 'IMAGE', minDetectionConfidence: 0.6
+  });
+}
+function warmFace() {
+  if (faceDet || faceLoading) return;
+  faceLoading = loadFace().catch(() => { faceLoading = null; });
+}
+async function loadSettings() {
+  const {data} = await sb.from('app_settings').select('face_required').eq('id', true).maybeSingle();
+  if (data && data.face_required === false) FACE_REQUIRED = false;
+}
+async function faceOk(c) {
+  if (!FACE_REQUIRED) return {ok: true};
+  warmFace();
+  try { await faceLoading; } catch (e) {}
+  if (!faceDet) return {ok: false, msg: t('faceLoadFail')};
+  const ds = faceDet.detect(c).detections || [];
+  if (ds.length === 0) return {ok: false, msg: t('faceNone')};
+  if (ds.length > 1) return {ok: false, msg: t('faceMany')};
+  const bb = ds[0].boundingBox;
+  if (bb && bb.width < c.width * 0.18) return {ok: false, msg: t('faceSmall')};
+  return {ok: true};
+}
+
+function stopCam() {
+  if (stream) { stream.getTracks().forEach(tr => tr.stop()); stream = null; }
+  $('cam').hidden = true; camMode = 'open';
+}
+async function startCam() {
+  msg('');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 960}}, audio: false});
+  } catch (e) { msg(t('camDenied'), 'bad'); return; }
+  const v = $('cam'); v.srcObject = stream; v.hidden = false; $('prev').hidden = true;
+  try { await v.play(); } catch (e) {}
+  camMode = 'snap'; camLabel();
+  if (FACE_REQUIRED) warmFace();
+}
+async function snap() {
+  const v = $('cam');
+  if (!v.videoWidth) return;
+  const k = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  stopCam();
+  msg(t('faceChecking'));
+  const chk = await faceOk(c);
+  if (!chk.ok) { photo = null; $('prev').hidden = true; msg(chk.msg, 'bad'); camLabel(); return; }
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+  if (!blob) { msg(t('photoProc'), 'bad'); camLabel(); return; }
+  photo = blob; $('prev').src = URL.createObjectURL(blob); $('prev').hidden = false;
+  msg(''); camLabel();
+}
+$('camBtn').onclick = () => { if (camMode === 'snap') snap(); else startCam(); };
+
+function shrink(f) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 960 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? res(b) : rej(new Error(t('photoProc'))), 'image/jpeg', 0.8);
+    };
+    img.onerror = () => rej(new Error(t('photoRead')));
+    img.src = URL.createObjectURL(f);
+  });
+}
+
+function gps() {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error(t('noGeo')));
+    navigator.geolocation.getCurrentPosition(p => res(p.coords),
+      e => rej(new Error(e.code === 1 ? t('geoDenied') : t('geoFail'))),
+      {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+  });
+}
+
+function friendly(e) {
+  const m = (e && e.message) || String(e);
+  if (/Session replaced/i.test(m)) { leave(t('kicked')); return t('kickedShort'); }
+  if (/duplicate key/i.test(m)) return t('dup');
+  if (/Invalid attendance type/i.test(m)) return t('oldVer');
+  const SS = schedInfo(today()).S;
+  if (/Too late for morning out/i.test(m)) return t('tooLate', SS);
+  if (/Too late for morning in/i.test(m)) return t('tooLateAmIn', SS);
+  if (/Too late for afternoon in/i.test(m)) return t('tooLatePmIn', SS);
+  if (/Too early/i.test(m)) return t('tooEarly', SS);
+  if (/Outside allowed radius/i.test(m)) return t('outside');
+  if (/accuracy too low/i.test(m)) return t('lowAcc');
+  return m;
+}
+
+async function punch(kind) {
+  if (busy || !me) return;
+  busy = true; setBtns(true);
+  try {
+    const hh = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
+    const nm = hh[0] * 60 + hh[1];
+    const si = schedInfo(today());
+    if (kind === 'am_out' && nm >= si.ae + 16) throw new Error(t('tooLate', si.S));
+    if (kind === 'pm_in' && nm < si.ps - 15) throw new Error(t('tooEarly', si.S));
+    if (kind === 'am_in' && nm >= si.as + 16) throw new Error(t('tooLateAmIn', si.S));
+    if (kind === 'pm_in' && nm >= si.ps + 16) throw new Error(t('tooLatePmIn', si.S));
+    if (!photo) throw new Error(t('needPhoto'));
+    msg(t('locating'));
+    const c = await gps();
+    const {data: chk, error: ce} = await sb.rpc('check_location', {p_lat: c.latitude, p_lng: c.longitude, p_accuracy: c.accuracy});
+    if (ce) throw ce;
+    if (!chk.accuracy_ok) throw new Error(t('accBad', Math.round(c.accuracy)));
+    if (!chk.allowed) throw new Error(t('farBad', Math.round(chk.distance_m), chk.radius_m));
+    msg(t('uploading'));
+    const path = me.id + '/' + today() + '-' + kind + '-' + Date.now() + '.jpg';
+    const {error: ue} = await sb.storage.from('attendance-selfies').upload(path, photo, {contentType: 'image/jpeg'});
+    if (ue) throw ue;
+    const {error: se} = await sb.rpc('submit_attendance', {p_kind: kind, p_lat: c.latitude, p_lng: c.longitude, p_accuracy: c.accuracy, p_photo_path: path});
+    if (se) throw se;
+    const nn = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
+    const n2 = nn[0] * 60 + nn[1];
+    const s2 = schedInfo(today());
+    const fl = ((kind === 'am_in' && n2 >= s2.as + 1) || (kind === 'pm_in' && n2 >= s2.ps + 1)) ? 'late' : ((kind === 'am_out' && n2 < s2.ae) || (kind === 'pm_out' && n2 < s2.pe)) ? 'early' : '';
+    msg(t('okMsg', kindName(kind), Math.round(chk.distance_m)) + (fl ? ' · ' + flagName(fl) : ''), 'ok');
+    photo = null; $('prev').hidden = true; camLabel();
+  } catch (e) {
+    msg(friendly(e), 'bad');
+  } finally {
+    busy = false; await loadToday();
+  }
+}
+KIND_LIST.forEach(k => { $('b_' + k).onclick = () => punch(k); });
+
+buildGrid($('defGrid'), 'd_'); buildGrid($('ovGrid'), 'o_'); $('oDate').onchange = fillOverrideForm;
+applyLang();
+init();
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+</script>
+</body>
+</html>
