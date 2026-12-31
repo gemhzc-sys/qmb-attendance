@@ -71,6 +71,10 @@ li:first-child{border-top:0}
       <h2>迟到 / 早退明细 / Rincian terlambat &amp; pulang awal</h2>
       <ul id="flagList"></ul>
     </div>
+    <div class="card" id="locCard" hidden>
+      <h2>位置存疑 / Lokasi mencurigakan</h2>
+      <ul id="locList"></ul>
+    </div>
     <div class="card" id="missCard" hidden>
       <h2>旷工 / 早退 / 缺卡明细 / Rincian mangkir, pulang awal &amp; belum absen</h2>
       <ul id="missList"></ul>
@@ -119,7 +123,7 @@ async function build() {
     if (pe) throw pe;
     let rows = [];
     for (let i = 0; i < 30; i++) {
-      const {data, error} = await sb.from('attendance').select('user_id,kind,flag,work_date,created_at').gte('work_date', from).lte('work_date', to).order('created_at').range(i * 1000, i * 1000 + 999);
+      const {data, error} = await sb.from('attendance').select('user_id,kind,flag,work_date,created_at,latitude,longitude,loc_flag').gte('work_date', from).lte('work_date', to).order('created_at').range(i * 1000, i * 1000 + 999);
       if (error) throw error;
       rows = rows.concat(data);
       if (data.length < 1000) break;
@@ -189,6 +193,14 @@ async function build() {
     const nameOf = Object.fromEntries(ps.map(p => [p.id, p.full_name]));
     flagged.forEach(r => fl.append(cell('li', r.work_date.slice(5) + ' ' + nameOf[r.user_id] + ' · ' + kn(r.kind) + ' ' + hm(r.created_at) + ' · ' + fn(r.flag))));
     $('flagCard').hidden = !flagged.length;
+    const locs = rows.filter(r => r.loc_flag && stat[r.user_id]);
+    const ll = $('locList'); ll.textContent = '';
+    locs.forEach(r => {
+      const li = cell('li', r.work_date.slice(5) + ' ' + nameOf[r.user_id] + ' · ' + kn(r.kind) + ' ' + hm(r.created_at) + ' · ' + (r.loc_flag === 'jump' ? '离上次打卡太远太快 / terlalu jauh dari absen sebelumnya' : '坐标过于整齐 / koordinat terlalu bulat'));
+      const a = document.createElement('a'); a.textContent = ' 地图 / Peta'; a.href = 'https://www.google.com/maps?q=' + r.latitude + ',' + r.longitude; a.target = '_blank'; a.rel = 'noopener';
+      li.append(a); ll.append(li);
+    });
+    $('locCard').hidden = !locs.length;
 
     const ml = $('missList'); ml.textContent = '';
     missing.forEach(x => ml.append(cell('li', x.ds.slice(5) + ' ' + x.p.full_name + ' · ' + (x.parts.length === 2 && x.parts.every(z => z.c === 'absent') ? '全天旷工 / Mangkir seharian' : x.parts.map(z => lab(z.c) + ' ' + kn(z.k)).join(', ')))));
@@ -201,6 +213,7 @@ async function build() {
     csvRows.push(['明细 Rincian']);
     csvRows.push(['日期 Tanggal', '姓名 Nama', '工号 No', '类型 Jenis', '项目 Item', '时间 Waktu']);
     flagged.forEach(r => csvRows.push([r.work_date, nameOf[r.user_id], (ps.find(p => p.id === r.user_id) || {}).employee_no || '', fn(r.flag), kn(r.kind), hm(r.created_at)]));
+    locs.forEach(r => csvRows.push([r.work_date, nameOf[r.user_id], (ps.find(p => p.id === r.user_id) || {}).employee_no || '', '位置存疑 / Lokasi mencurigakan', kn(r.kind), hm(r.created_at)]));
     missing.forEach(x => x.parts.forEach(z => csvRows.push([x.ds, x.p.full_name, x.p.employee_no || '', lab(z.c), kn(z.k), ''])));
     info.textContent = '迟到早退 ' + flagged.length + ' · 缺卡 ' + missing.reduce((a, x) => a + x.parts.length, 0) + ' (' + mv + ')';
   } catch (e) {

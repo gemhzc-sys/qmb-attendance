@@ -210,6 +210,20 @@ div.dayb{text-align:center;cursor:default}
       <ul id="staffEdit"></ul>
       <p id="smsg" class="err"></p>
     </details>
+    <details class="card" id="rotCard" hidden>
+      <summary data-i="rotTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="rotHint"></p>
+      <label for="rotRef" data-i="rotRef"></label>
+      <input id="rotRef" type="month">
+      <ul id="rotList" style="margin-top:8px"></ul>
+      <button class="ghost" id="rotSave" style="margin-top:8px" data-i="rotSaveBtn"></button>
+      <label for="rotMonth" data-i="repMonth"></label>
+      <input id="rotMonth" type="month">
+      <p class="sub" style="margin:10px 0 2px" data-i="rotPrevTitle"></p>
+      <p id="rotPrev" style="margin:0;white-space:pre-line"></p>
+      <button id="rotGen" style="margin-top:12px" data-i="rotGenBtn"></button>
+      <p id="rotMsg" class="err"></p>
+    </details>
     <details class="card" id="restCard" hidden>
       <summary data-i="restTitle"></summary>
       <p class="sub" style="margin:8px 0" data-i="restHint"></p>
@@ -325,7 +339,11 @@ const T = {
     windowHint: s => s.nb ? ('规则：今天中午不休息。上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.pe + ' 下班，之前打卡算早退。') : '规则：上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.ae + ' 午休，超过 ' + s.aeL + ' 视为早退。下午 ' + s.psE + '–' + s.ps + ' 正常上班，' + s.ps + '–' + s.psL + ' 迟到，超过 ' + s.psL + ' 旷工。' + s.pe + ' 下班。', tooLate: s => '已超过 ' + s.aeL + '，视为早退，无法打卡', tooEarly: s => '下午上班 ' + s.psE + ' 才能开始打卡（' + s.psE + '–' + s.ps + ' 为正常上班）',
     tooLateAmIn: s => '已超过 ' + s.asL + '，视为旷工，无法打卡，请联系管理员', tooLatePmIn: s => '已超过 ' + s.psL + '，视为旷工，无法打卡，请联系管理员',
         noBreak: '中午不休息（只需要打上午上班和下午下班）', noBreakTag: '中午不休息', skipTag: '今天不用打',
-        pickWho: '这个时间对谁生效（只对勾选的人生效，没勾的人还是平时的时间）', pickAll: '全选', pickNone: '全不选', restoreBtn: '让勾选的人恢复平时时间',
+            rotTitle: '自动轮换排休（管理员）', rotHint: '先给每个员工选一个"基准月"的休息日（周一到周五），之后每个月自动往后推一天：这个月周一，下个月周二，周五之后回到周一。生成后会写进"休息日安排"，你仍然可以在日历里手动微调。',
+    rotRef: '基准月（下面选的休息日是这个月的）', rotSaveBtn: '只保存基准设置', rotPrevTitle: '这个月每天谁休息（括号里是人数）', rotGenBtn: '保存并生成这个月的休息日',
+    rotConfirm: m => '会覆盖勾选的员工在 ' + m + ' 已有的休息日，确定吗？', rotDone: n => '已生成 ' + n + ' 个休息日',
+    freeLoc: '自由地点打卡', okFree: k => k + '打卡成功，位置已记录', mapLink: '地图', locFlagJump: '位置存疑：离上次打卡太远太快', locFlagRound: '位置存疑：坐标过于整齐',
+    pickWho: '这个时间对谁生效（只对勾选的人生效，没勾的人还是平时的时间）', pickAll: '全选', pickNone: '全不选', restoreBtn: '让勾选的人恢复平时时间',
     pickNeed: '请至少勾选一位员工', forWho: '适用于', schedEdit: '编辑',
     schedTitle: '上班时间设置（管理员）', schedHint: '改好时间后点保存。系统会按这个时间判断迟到、早退、旷工，并限制能不能打卡。',
     schedDefault: '平时的上班时间', schedSpecial: '某一天的特殊安排', schedSpecialHint: '比如这天提前吃饭或提前下班。保存后，勾选的人这一天按新时间算，不会再标早退；没勾选的人不受影响。',
@@ -375,7 +393,11 @@ const T = {
     windowHint: s => s.nb ? ('Aturan: hari ini tanpa istirahat siang. Masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Pulang ' + s.pe + ', sebelum itu dianggap pulang awal.') : 'Aturan: masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Istirahat ' + s.ae + ', lewat ' + s.aeL + ' dianggap pulang awal. Siang ' + s.psE + '–' + s.ps + ' normal, ' + s.ps + '–' + s.psL + ' terlambat, lewat ' + s.psL + ' mangkir. Pulang sore ' + s.pe + '.', tooLate: s => 'Lewat ' + s.aeL + ', dianggap pulang awal, absen tidak bisa dilakukan', tooEarly: s => 'Absen masuk siang baru bisa mulai ' + s.psE + ' (' + s.psE + '–' + s.ps + ' normal)',
     tooLateAmIn: s => 'Lewat ' + s.asL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin', tooLatePmIn: s => 'Lewat ' + s.psL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin',
         noBreak: 'Tanpa istirahat siang (cukup absen masuk pagi dan pulang sore)', noBreakTag: 'tanpa istirahat', skipTag: 'tidak perlu hari ini',
-        pickWho: 'Siapa yang memakai jam ini (hanya yang dicentang, lainnya tetap jam biasa)', pickAll: 'Pilih semua', pickNone: 'Kosongkan', restoreBtn: 'Kembalikan yang dicentang ke jam biasa',
+            rotTitle: 'Rotasi libur otomatis (Admin)', rotHint: 'Pilih dulu hari libur tiap karyawan untuk bulan acuan (Senin–Jumat). Setiap bulan otomatis bergeser satu hari: bulan ini Senin, bulan depan Selasa, setelah Jumat kembali ke Senin. Hasilnya masuk ke "Jadwal libur" dan masih bisa diubah manual di kalender.',
+    rotRef: 'Bulan acuan (hari libur di bawah berlaku untuk bulan ini)', rotSaveBtn: 'Simpan pengaturan acuan saja', rotPrevTitle: 'Siapa libur tiap hari bulan ini (jumlah di dalam kurung)', rotGenBtn: 'Simpan & buat jadwal libur bulan ini',
+    rotConfirm: m => 'Ini akan menimpa jadwal libur karyawan yang dicentang pada ' + m + '. Lanjutkan?', rotDone: n => n + ' hari libur dibuat',
+    freeLoc: 'Absen lokasi bebas', okFree: k => 'Absen ' + k + ' berhasil, lokasi tercatat', mapLink: 'Peta', locFlagJump: 'Lokasi mencurigakan: terlalu jauh dari absen sebelumnya', locFlagRound: 'Lokasi mencurigakan: koordinat terlalu bulat',
+    pickWho: 'Siapa yang memakai jam ini (hanya yang dicentang, lainnya tetap jam biasa)', pickAll: 'Pilih semua', pickNone: 'Kosongkan', restoreBtn: 'Kembalikan yang dicentang ke jam biasa',
     pickNeed: 'Pilih minimal satu karyawan', forWho: 'Berlaku untuk', schedEdit: 'Ubah',
     schedTitle: 'Pengaturan jam kerja (Admin)', schedHint: 'Ubah jam lalu simpan. Sistem memakai jam ini untuk menentukan terlambat, pulang awal, mangkir, dan boleh tidaknya absen.',
     schedDefault: 'Jam kerja biasa', schedSpecial: 'Jadwal khusus untuk satu hari', schedSpecialHint: 'Misalnya hari itu makan lebih awal atau pulang lebih awal. Setelah disimpan, karyawan yang dicentang memakai jam baru dan tidak ditandai pulang awal; yang tidak dicentang tidak terpengaruh.',
@@ -521,6 +543,7 @@ async function loadLocations() {
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   card.hidden = false;
   loadStaff();
+  loadRot();
   const {data: locs} = await sb.from('locations').select('id,name,lat,lng,radius_m').order('created_at');
   const {data: staff} = await sb.from('profiles').select('id,full_name,employee_no,role,use_company').eq('role', 'employee').order('employee_no');
   const ul = $('locList'); ul.textContent = '';
@@ -745,7 +768,7 @@ $('noteBtn').onclick = async () => {
 };
 
 async function loadStaff() {
-  const {data: staff, error} = await sb.from('profiles').select('id,full_name,employee_no,active,check_missing').eq('role', 'employee').order('employee_no');
+  const {data: staff, error} = await sb.from('profiles').select('id,full_name,employee_no,active,check_missing,free_location').eq('role', 'employee').order('employee_no');
   const ul = $('staffEdit'); ul.textContent = '';
   if (error) { $('smsg').textContent = error.message; return; }
   (staff || []).forEach(p => {
@@ -770,7 +793,11 @@ async function loadStaff() {
     const lb2 = el('label', null, 'chk'); lb2.style.cssText = 'margin:0;flex:none';
     const cc = document.createElement('input'); cc.type = 'checkbox'; cc.checked = p.check_missing !== false;
     lb2.append(cc, document.createTextNode(t('checkMiss')));
-    row2.append(lb2);
+    const lb3 = el('label', null, 'chk'); lb3.style.cssText = 'margin:0;flex:none';
+    const fc = document.createElement('input'); fc.type = 'checkbox'; fc.checked = !!p.free_location;
+    lb3.append(fc, document.createTextNode(t('freeLoc')));
+    row2.style.flexWrap = 'wrap';
+    row2.append(lb2, lb3);
     btn.onclick = async () => {
       const out = $('smsg'); out.style.color = '';
       if (!name.value.trim()) { out.textContent = t('nameEmpty'); return; }
@@ -778,6 +805,8 @@ async function loadStaff() {
       if (ue) { out.textContent = /duplicate/i.test(ue.message) ? t('noDup') : ue.message; return; }
       const {error: pe} = await sb.rpc('set_employee_check', {p_user: p.id, p_check: cc.checked});
       if (pe) { out.textContent = pe.message; return; }
+      const {error: fe} = await sb.rpc('set_employee_free', {p_user: p.id, p_free: fc.checked});
+      if (fe) { out.textContent = fe.message; return; }
       out.style.color = 'var(--ok)'; out.textContent = t('saved');
       loadToday(); loadLocations();
     };
@@ -1141,6 +1170,82 @@ $('pickAll').onclick = () => document.querySelectorAll('#oPick input').forEach(c
 $('pickNone').onclick = () => document.querySelectorAll('#oPick input').forEach(c => { c.checked = false; });
 $('oNB').onchange = syncNB;
 
+/* ---------- monthly rest-day rotation ---------- */
+let ROT_ROWS = [];
+const monthIdx = ym => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
+const rotDay = (start, diff) => (((Number(start) + diff) % 5) + 5) % 5;   // 0..4 = Mon..Fri
+function rotPreview() {
+  const mv = $('rotMonth').value, ref = $('rotRef').value, out = $('rotPrev');
+  if (!/^\d{4}-\d{2}$/.test(mv) || !/^\d{4}-\d{2}$/.test(ref)) { out.textContent = ''; return; }
+  const diff = monthIdx(mv) - monthIdx(ref), by = [[], [], [], [], []];
+  ROT_ROWS.forEach(r => { if (r.cb.checked) by[rotDay(r.sel.value, diff)].push(r.name); });
+  out.textContent = by.map((names, i) => wdName(i + 1) + ': ' + (names.join(', ') || t('noneRest')) + (names.length ? ' (' + names.length + ')' : '')).join('\n');
+}
+async function loadRot() {
+  const card = $('rotCard');
+  if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  card.hidden = false;
+  const {data: ps} = await sb.from('profiles').select('id,full_name,employee_no,active').eq('role', 'employee').order('employee_no');
+  const {data: rot} = await sb.from('rest_rotation').select('user_id,start_idx,ref_month');
+  const saved = Object.fromEntries((rot || []).map(r => [r.user_id, r]));
+  if (!$('rotRef').value) $('rotRef').value = (rot && rot.length ? rot[0].ref_month : today()).slice(0, 7);
+  if (!$('rotMonth').value) $('rotMonth').value = today().slice(0, 7);
+  const ul = $('rotList'); ul.textContent = ''; ROT_ROWS = [];
+  (ps || []).filter(p => p.active).forEach((p, i) => {
+    const li = el('li');
+    const lb = el('label', null, 'chk'); lb.style.margin = '0';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!saved[p.id];
+    lb.append(cb, document.createTextNode(p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '')));
+    const sel = document.createElement('select'); sel.style.cssText = 'width:auto;max-width:55%;padding:8px';
+    for (let k = 0; k < 5; k++) { const o = document.createElement('option'); o.value = String(k); o.textContent = wdName(k + 1); sel.append(o); }
+    sel.value = String(saved[p.id] ? saved[p.id].start_idx : i % 5);
+    cb.onchange = rotPreview; sel.onchange = rotPreview;
+    li.append(lb, sel); ul.append(li);
+    ROT_ROWS.push({id: p.id, name: p.full_name, cb: cb, sel: sel});
+  });
+  rotPreview();
+}
+async function rotSaveConfig() {
+  const ref = $('rotRef').value;
+  if (!/^\d{4}-\d{2}$/.test(ref)) { $('rotMsg').textContent = t('repBadMonth'); return false; }
+  const on = ROT_ROWS.filter(r => r.cb.checked), off = ROT_ROWS.filter(r => !r.cb.checked);
+  if (!on.length) { $('rotMsg').textContent = t('pickNeed'); return false; }
+  const rows = on.map(r => ({user_id: r.id, start_idx: Number(r.sel.value), ref_month: ref + '-01'}));
+  const {error} = await sb.from('rest_rotation').upsert(rows, {onConflict: 'user_id'});
+  if (error) { $('rotMsg').textContent = error.message; return false; }
+  if (off.length) await sb.from('rest_rotation').delete().in('user_id', off.map(r => r.id));
+  return true;
+}
+$('rotSave').onclick = async () => {
+  const out = $('rotMsg'); out.style.color = ''; out.textContent = '';
+  if (await rotSaveConfig()) { out.style.color = 'var(--ok)'; out.textContent = t('saved'); }
+};
+$('rotGen').onclick = async () => {
+  const out = $('rotMsg'); out.style.color = ''; out.textContent = '';
+  const mv = $('rotMonth').value, ref = $('rotRef').value;
+  if (!/^\d{4}-\d{2}$/.test(mv)) { out.textContent = t('repBadMonth'); return; }
+  if (!confirm(t('rotConfirm', mv))) return;
+  if (!(await rotSaveConfig())) return;
+  const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7)), days = new Date(y, m, 0).getDate();
+  const diff = monthIdx(mv) - monthIdx(ref), on = ROT_ROWS.filter(r => r.cb.checked);
+  const from = mv + '-01', to = mv + '-' + String(days).padStart(2, '0');
+  const {error: de} = await sb.from('rest_days').delete().in('user_id', on.map(r => r.id)).gte('rest_date', from).lte('rest_date', to);
+  if (de) { out.textContent = de.message; return; }
+  const rows = [];
+  on.forEach(r => {
+    const wd = rotDay(r.sel.value, diff) + 1;
+    for (let d = 1; d <= days; d++) {
+      if (new Date(Date.UTC(y, m - 1, d)).getUTCDay() === wd) rows.push({user_id: r.id, rest_date: mv + '-' + String(d).padStart(2, '0')});
+    }
+  });
+  const {error} = await sb.from('rest_days').insert(rows);
+  if (error) { out.textContent = error.message; return; }
+  out.style.color = 'var(--ok)'; out.textContent = t('rotDone', rows.length);
+  drawRest(); loadMissing(); loadRestToday();
+};
+$('rotMonth').onchange = rotPreview;
+$('rotRef').onchange = rotPreview;
+
 async function loadAlerts() {
   const card = $('alertCard');
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
@@ -1180,7 +1285,7 @@ async function loadAlerts() {
 async function loadToday() {
   if (!me) return;
   const {data: rows, error} = await sb.from('attendance')
-    .select('user_id,kind,flag,created_at,distance_m,photo_path')
+    .select('user_id,kind,flag,created_at,distance_m,photo_path,latitude,longitude,loc_flag')
     .eq('work_date', today()).order('created_at');
   if (error) { msg(t('loadFail') + error.message, 'bad'); return; }
   const {data: ps} = await sb.from('profiles').select('id,full_name');
@@ -1197,6 +1302,8 @@ async function loadToday() {
     const l = document.createElement('span');
     l.textContent = (names[r.user_id] || t('staff')) + ' ' + kindName(r.kind) + ' ' + hm(r.created_at) + t('meters', Math.round(r.distance_m));
     if (r.flag) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = flagName(r.flag); l.append(g); }
+    if (r.loc_flag && me.role === 'admin') { const g3 = document.createElement('span'); g3.className = 'tag'; g3.textContent = t(r.loc_flag === 'jump' ? 'locFlagJump' : 'locFlagRound'); l.append(g3); }
+    if (r.latitude != null) { const mp = document.createElement('a'); mp.textContent = t('mapLink'); mp.href = 'https://www.google.com/maps?q=' + r.latitude + ',' + r.longitude; mp.target = '_blank'; mp.rel = 'noopener'; mp.style.marginLeft = '8px'; l.append(mp); }
     if (!r.photo_path) { const g2 = document.createElement('span'); g2.textContent = t('photoGone'); li.append(l, g2); ul.append(li); return; }
     const a = document.createElement('a'); a.textContent = t('photoLink'); a.tabIndex = 0;
     a.onclick = async () => {
@@ -1341,7 +1448,7 @@ async function punch(kind) {
     const n2 = nn[0] * 60 + nn[1];
     const s2 = schedInfo(today());
     const fl = ((kind === 'am_in' && n2 >= s2.as + 1) || (kind === 'pm_in' && !s2.nb && n2 >= s2.ps + 1)) ? 'late' : ((kind === 'am_out' && !s2.nb && n2 < s2.ae) || (kind === 'pm_out' && n2 < s2.pe)) ? 'early' : '';
-    msg(t('okMsg', kindName(kind), Math.round(chk.distance_m)) + (fl ? ' · ' + flagName(fl) : ''), 'ok');
+    msg((chk.free ? t('okFree', kindName(kind)) : t('okMsg', kindName(kind), Math.round(chk.distance_m))) + (fl ? ' · ' + flagName(fl) : ''), 'ok');
     photo = null; $('prev').hidden = true; camLabel();
   } catch (e) {
     msg(friendly(e), 'bad');
