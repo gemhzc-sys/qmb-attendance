@@ -339,9 +339,10 @@ const T = {
     windowHint: s => s.nb ? ('规则：今天中午不休息。上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.pe + ' 下班，之前打卡算早退。') : '规则：上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.ae + ' 午休，超过 ' + s.aeL + ' 视为早退。下午 ' + s.psE + '–' + s.ps + ' 正常上班，' + s.ps + '–' + s.psL + ' 迟到，超过 ' + s.psL + ' 旷工。' + s.pe + ' 下班。', tooLate: s => '已超过 ' + s.aeL + '，视为早退，无法打卡', tooEarly: s => '下午上班 ' + s.psE + ' 才能开始打卡（' + s.psE + '–' + s.ps + ' 为正常上班）',
     tooLateAmIn: s => '已超过 ' + s.asL + '，视为旷工，无法打卡，请联系管理员', tooLatePmIn: s => '已超过 ' + s.psL + '，视为旷工，无法打卡，请联系管理员',
         noBreak: '中午不休息（只需要打上午上班和下午下班）', noBreakTag: '中午不休息', skipTag: '今天不用打',
-            rotTitle: '自动轮换排休（管理员）', rotHint: '先给每个员工选一个"基准月"的休息日（周一到周五），之后每个月自动往后推一天：这个月周一，下个月周二，周五之后回到周一。生成后会写进"休息日安排"，你仍然可以在日历里手动微调。',
-    rotRef: '基准月（下面选的休息日是这个月的）', rotSaveBtn: '只保存基准设置', rotPrevTitle: '这个月每天谁休息（括号里是人数）', rotGenBtn: '保存并生成这个月的休息日',
-    rotConfirm: m => '会覆盖勾选的员工在 ' + m + ' 已有的休息日，确定吗？', rotDone: n => '已生成 ' + n + ' 个休息日',
+            rotTitle: '自动排休：固定 / 轮换（管理员）', rotHint: '给每个员工选一种："固定休"是每周固定在那一天休息，每个月都一样；"轮换"是基准月休某一天，之后每个月自动往后推一天（周五之后回到周一）；"不参加"的人，在"休息日安排"日历里手动排。生成后你仍然可以在日历里手动微调。',
+    rotRef: '基准月（轮换的人，下面选的休息日是这个月的）', rotSaveBtn: '只保存设置', rotPrevTitle: '这个月每天谁休息（括号里是人数）', rotGenBtn: '保存并生成这个月的休息日',
+    rotModeNone: '不参加', rotModeFixed: '固定休', rotModeRot: '轮换', rotNeed: '请至少给一位员工选"固定休"或"轮换"', rotBadRot: '"轮换"只能选周一到周五',
+    rotConfirm: m => '会覆盖"固定休"和"轮换"的员工在 ' + m + ' 已有的休息日，确定吗？', rotDone: n => '已生成 ' + n + ' 个休息日',
     freeLoc: '自由地点打卡', okFree: k => k + '打卡成功，位置已记录', mapLink: '地图', locFlagJump: '位置存疑：离上次打卡太远太快', locFlagRound: '位置存疑：坐标过于整齐',
     pickWho: '这个时间对谁生效（只对勾选的人生效，没勾的人还是平时的时间）', pickAll: '全选', pickNone: '全不选', restoreBtn: '让勾选的人恢复平时时间',
     pickNeed: '请至少勾选一位员工', forWho: '适用于', schedEdit: '编辑',
@@ -393,9 +394,10 @@ const T = {
     windowHint: s => s.nb ? ('Aturan: hari ini tanpa istirahat siang. Masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Pulang ' + s.pe + ', sebelum itu dianggap pulang awal.') : 'Aturan: masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Istirahat ' + s.ae + ', lewat ' + s.aeL + ' dianggap pulang awal. Siang ' + s.psE + '–' + s.ps + ' normal, ' + s.ps + '–' + s.psL + ' terlambat, lewat ' + s.psL + ' mangkir. Pulang sore ' + s.pe + '.', tooLate: s => 'Lewat ' + s.aeL + ', dianggap pulang awal, absen tidak bisa dilakukan', tooEarly: s => 'Absen masuk siang baru bisa mulai ' + s.psE + ' (' + s.psE + '–' + s.ps + ' normal)',
     tooLateAmIn: s => 'Lewat ' + s.asL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin', tooLatePmIn: s => 'Lewat ' + s.psL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin',
         noBreak: 'Tanpa istirahat siang (cukup absen masuk pagi dan pulang sore)', noBreakTag: 'tanpa istirahat', skipTag: 'tidak perlu hari ini',
-            rotTitle: 'Rotasi libur otomatis (Admin)', rotHint: 'Pilih dulu hari libur tiap karyawan untuk bulan acuan (Senin–Jumat). Setiap bulan otomatis bergeser satu hari: bulan ini Senin, bulan depan Selasa, setelah Jumat kembali ke Senin. Hasilnya masuk ke "Jadwal libur" dan masih bisa diubah manual di kalender.',
-    rotRef: 'Bulan acuan (hari libur di bawah berlaku untuk bulan ini)', rotSaveBtn: 'Simpan pengaturan acuan saja', rotPrevTitle: 'Siapa libur tiap hari bulan ini (jumlah di dalam kurung)', rotGenBtn: 'Simpan & buat jadwal libur bulan ini',
-    rotConfirm: m => 'Ini akan menimpa jadwal libur karyawan yang dicentang pada ' + m + '. Lanjutkan?', rotDone: n => n + ' hari libur dibuat',
+            rotTitle: 'Libur otomatis: tetap / rotasi (Admin)', rotHint: 'Pilih satu untuk tiap karyawan: "Libur tetap" = libur di hari yang sama tiap minggu, tiap bulan sama; "Rotasi" = bulan acuan libur di hari tertentu, lalu tiap bulan bergeser satu hari (setelah Jumat kembali ke Senin); "Tidak ikut" = diatur manual di kalender "Jadwal libur". Hasilnya masih bisa diubah manual.',
+    rotRef: 'Bulan acuan (untuk yang rotasi, hari libur di bawah berlaku untuk bulan ini)', rotSaveBtn: 'Simpan pengaturan saja', rotPrevTitle: 'Siapa libur tiap hari bulan ini (jumlah di dalam kurung)', rotGenBtn: 'Simpan & buat jadwal libur bulan ini',
+    rotModeNone: 'Tidak ikut', rotModeFixed: 'Libur tetap', rotModeRot: 'Rotasi', rotNeed: 'Pilih "Libur tetap" atau "Rotasi" untuk minimal satu karyawan', rotBadRot: '"Rotasi" hanya Senin–Jumat',
+    rotConfirm: m => 'Ini akan menimpa jadwal libur karyawan "Libur tetap" dan "Rotasi" pada ' + m + '. Lanjutkan?', rotDone: n => n + ' hari libur dibuat',
     freeLoc: 'Absen lokasi bebas', okFree: k => 'Absen ' + k + ' berhasil, lokasi tercatat', mapLink: 'Peta', locFlagJump: 'Lokasi mencurigakan: terlalu jauh dari absen sebelumnya', locFlagRound: 'Lokasi mencurigakan: koordinat terlalu bulat',
     pickWho: 'Siapa yang memakai jam ini (hanya yang dicentang, lainnya tetap jam biasa)', pickAll: 'Pilih semua', pickNone: 'Kosongkan', restoreBtn: 'Kembalikan yang dicentang ke jam biasa',
     pickNeed: 'Pilih minimal satu karyawan', forWho: 'Berlaku untuk', schedEdit: 'Ubah',
@@ -1174,43 +1176,52 @@ $('oNB').onchange = syncNB;
 let ROT_ROWS = [];
 const monthIdx = ym => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
 const rotDay = (start, diff) => (((Number(start) + diff) % 5) + 5) % 5;   // 0..4 = Mon..Fri
+const dayOf = (r, diff) => r.mode.value === 'rot' ? rotDay(r.day.value, diff) : Number(r.day.value);   // 0..6 = Mon..Sun
 function rotPreview() {
   const mv = $('rotMonth').value, ref = $('rotRef').value, out = $('rotPrev');
   if (!/^\d{4}-\d{2}$/.test(mv) || !/^\d{4}-\d{2}$/.test(ref)) { out.textContent = ''; return; }
-  const diff = monthIdx(mv) - monthIdx(ref), by = [[], [], [], [], []];
-  ROT_ROWS.forEach(r => { if (r.cb.checked) by[rotDay(r.sel.value, diff)].push(r.name); });
-  out.textContent = by.map((names, i) => wdName(i + 1) + ': ' + (names.join(', ') || t('noneRest')) + (names.length ? ' (' + names.length + ')' : '')).join('\n');
+  const diff = monthIdx(mv) - monthIdx(ref), by = [[], [], [], [], [], [], []];
+  ROT_ROWS.forEach(r => { if (r.mode.value !== 'none') by[dayOf(r, diff)].push(r.name); });
+  const lines = [];
+  by.forEach((names, i) => {
+    if (i > 4 && !names.length) return;
+    lines.push(wdName((i + 1) % 7) + ': ' + (names.join(', ') || t('noneRest')) + (names.length ? ' (' + names.length + ')' : ''));
+  });
+  out.textContent = lines.join('\n');
 }
 async function loadRot() {
   const card = $('rotCard');
   if (!me || me.role !== 'admin') { card.hidden = true; return; }
   card.hidden = false;
   const {data: ps} = await sb.from('profiles').select('id,full_name,employee_no,active').eq('role', 'employee').order('employee_no');
-  const {data: rot} = await sb.from('rest_rotation').select('user_id,start_idx,ref_month');
+  const {data: rot} = await sb.from('rest_rotation').select('user_id,start_idx,ref_month,fixed');
   const saved = Object.fromEntries((rot || []).map(r => [r.user_id, r]));
   if (!$('rotRef').value) $('rotRef').value = (rot && rot.length ? rot[0].ref_month : today()).slice(0, 7);
   if (!$('rotMonth').value) $('rotMonth').value = today().slice(0, 7);
   const ul = $('rotList'); ul.textContent = ''; ROT_ROWS = [];
   (ps || []).filter(p => p.active).forEach((p, i) => {
-    const li = el('li');
-    const lb = el('label', null, 'chk'); lb.style.margin = '0';
-    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!saved[p.id];
-    lb.append(cb, document.createTextNode(p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '')));
-    const sel = document.createElement('select'); sel.style.cssText = 'width:auto;max-width:55%;padding:8px';
-    for (let k = 0; k < 5; k++) { const o = document.createElement('option'); o.value = String(k); o.textContent = wdName(k + 1); sel.append(o); }
-    sel.value = String(saved[p.id] ? saved[p.id].start_idx : i % 5);
-    cb.onchange = rotPreview; sel.onchange = rotPreview;
-    li.append(lb, sel); ul.append(li);
-    ROT_ROWS.push({id: p.id, name: p.full_name, cb: cb, sel: sel});
+    const li = el('li'); li.style.flexWrap = 'wrap';
+    li.append(el('span', p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '')));
+    const box = el('span'); box.style.cssText = 'display:flex;gap:6px';
+    const mode = document.createElement('select'); mode.style.cssText = 'width:auto;padding:8px';
+    [['none', 'rotModeNone'], ['fixed', 'rotModeFixed'], ['rot', 'rotModeRot']].forEach(x => { const o = document.createElement('option'); o.value = x[0]; o.textContent = t(x[1]); mode.append(o); });
+    mode.value = saved[p.id] ? (saved[p.id].fixed ? 'fixed' : 'rot') : 'none';
+    const day = document.createElement('select'); day.style.cssText = 'width:auto;padding:8px';
+    for (let k = 0; k < 7; k++) { const o = document.createElement('option'); o.value = String(k); o.textContent = wdName((k + 1) % 7); day.append(o); }
+    day.value = String(saved[p.id] ? saved[p.id].start_idx : i % 5);
+    mode.onchange = rotPreview; day.onchange = rotPreview;
+    box.append(mode, day); li.append(box); ul.append(li);
+    ROT_ROWS.push({id: p.id, name: p.full_name, mode: mode, day: day});
   });
   rotPreview();
 }
 async function rotSaveConfig() {
   const ref = $('rotRef').value;
   if (!/^\d{4}-\d{2}$/.test(ref)) { $('rotMsg').textContent = t('repBadMonth'); return false; }
-  const on = ROT_ROWS.filter(r => r.cb.checked), off = ROT_ROWS.filter(r => !r.cb.checked);
-  if (!on.length) { $('rotMsg').textContent = t('pickNeed'); return false; }
-  const rows = on.map(r => ({user_id: r.id, start_idx: Number(r.sel.value), ref_month: ref + '-01'}));
+  const on = ROT_ROWS.filter(r => r.mode.value !== 'none'), off = ROT_ROWS.filter(r => r.mode.value === 'none');
+  if (!on.length) { $('rotMsg').textContent = t('rotNeed'); return false; }
+  if (on.some(r => r.mode.value === 'rot' && Number(r.day.value) > 4)) { $('rotMsg').textContent = t('rotBadRot'); return false; }
+  const rows = on.map(r => ({user_id: r.id, start_idx: Number(r.day.value), fixed: r.mode.value === 'fixed', ref_month: ref + '-01'}));
   const {error} = await sb.from('rest_rotation').upsert(rows, {onConflict: 'user_id'});
   if (error) { $('rotMsg').textContent = error.message; return false; }
   if (off.length) await sb.from('rest_rotation').delete().in('user_id', off.map(r => r.id));
@@ -1227,13 +1238,13 @@ $('rotGen').onclick = async () => {
   if (!confirm(t('rotConfirm', mv))) return;
   if (!(await rotSaveConfig())) return;
   const y = Number(mv.slice(0, 4)), m = Number(mv.slice(5, 7)), days = new Date(y, m, 0).getDate();
-  const diff = monthIdx(mv) - monthIdx(ref), on = ROT_ROWS.filter(r => r.cb.checked);
+  const diff = monthIdx(mv) - monthIdx(ref), on = ROT_ROWS.filter(r => r.mode.value !== 'none');
   const from = mv + '-01', to = mv + '-' + String(days).padStart(2, '0');
   const {error: de} = await sb.from('rest_days').delete().in('user_id', on.map(r => r.id)).gte('rest_date', from).lte('rest_date', to);
   if (de) { out.textContent = de.message; return; }
   const rows = [];
   on.forEach(r => {
-    const wd = rotDay(r.sel.value, diff) + 1;
+    const wd = (dayOf(r, diff) + 1) % 7;
     for (let d = 1; d <= days; d++) {
       if (new Date(Date.UTC(y, m - 1, d)).getUTCDay() === wd) rows.push({user_id: r.id, rest_date: mv + '-' + String(d).padStart(2, '0')});
     }
