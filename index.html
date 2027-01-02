@@ -158,6 +158,7 @@ div.dayb{text-align:center;cursor:default}
       <strong data-i="restTodayTitle"></strong>
       <p id="rtToday" style="margin:8px 0 0"></p>
       <p id="rtTomorrow" style="margin:4px 0 0"></p>
+      <p id="rtLeave" style="margin:4px 0 0"></p>
     </div>
     <div class="card" id="missCard" hidden>
       <strong style="color:var(--bad)" data-i="missTitle"></strong>
@@ -209,6 +210,23 @@ div.dayb{text-align:center;cursor:default}
       <p class="sub" style="margin:8px 0" data-i="staffHint"></p>
       <ul id="staffEdit"></ul>
       <p id="smsg" class="err"></p>
+    </details>
+    <details class="card" id="leaveCard" hidden>
+      <summary data-i="leaveTitle"></summary>
+      <p class="sub" style="margin:8px 0" data-i="leaveHint"></p>
+      <label for="lvEmp" data-i="restEmp"></label>
+      <select id="lvEmp"></select>
+      <div class="row">
+        <div><label for="lvFrom" data-i="lvFrom"></label><input id="lvFrom" type="date"></div>
+        <div><label for="lvTo" data-i="lvTo"></label><input id="lvTo" type="date"></div>
+      </div>
+      <label for="lvPart" data-i="lvPart"></label>
+      <select id="lvPart"></select>
+      <label for="lvReason" data-i="lvReason"></label>
+      <input id="lvReason" type="text" maxlength="100">
+      <button id="lvSave" style="margin-top:12px" data-i="lvSave"></button>
+      <p id="lvMsg" class="err"></p>
+      <ul id="lvList"></ul>
     </details>
     <details class="card" id="rotCard" hidden>
       <summary data-i="rotTitle"></summary>
@@ -339,7 +357,11 @@ const T = {
     windowHint: s => s.nb ? ('规则：今天中午不休息。上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.pe + ' 下班，之前打卡算早退。') : '规则：上午 ' + s.as + ' 上班，' + s.as + '–' + s.asL + ' 迟到，超过 ' + s.asL + ' 旷工。' + s.ae + ' 午休，超过 ' + s.aeL + ' 视为早退。下午 ' + s.psE + '–' + s.ps + ' 正常上班，' + s.ps + '–' + s.psL + ' 迟到，超过 ' + s.psL + ' 旷工。' + s.pe + ' 下班。', tooLate: s => '已超过 ' + s.aeL + '，视为早退，无法打卡', tooEarly: s => '下午上班 ' + s.psE + ' 才能开始打卡（' + s.psE + '–' + s.ps + ' 为正常上班）',
     tooLateAmIn: s => '已超过 ' + s.asL + '，视为旷工，无法打卡，请联系管理员', tooLatePmIn: s => '已超过 ' + s.psL + '，视为旷工，无法打卡，请联系管理员',
         noBreak: '中午不休息（只需要打上午上班和下午下班）', noBreakTag: '中午不休息', skipTag: '今天不用打',
-            rotTitle: '自动排休：固定 / 轮换（管理员）', rotHint: '给每个员工选一种："固定休"是每周固定在那一天休息，每个月都一样；"轮换"是基准月休某一天，之后每个月自动往后推一天（周五之后回到周一）；"不参加"的人，在"休息日安排"日历里手动排。生成后你仍然可以在日历里手动微调。',
+                leaveTitle: '请假登记（管理员）', leaveHint: '员工请假时在这里登记。请假的日子不会算缺卡或旷工，月度报表的备注栏会写"请假"，员工那天打开页面也会看到提示。可以选整天、只上午或只下午。',
+    lvFrom: '从', lvTo: '到（只请一天可不填）', lvPart: '请假时段', lvReason: '原因（可不填）', lvSave: '登记请假',
+    partDay: '全天', partAm: '上午', partPm: '下午', lvBad: '请选择员工和正确的日期', lvDone: n => '已登记 ' + n + ' 天', leaveTag: '请假', sumLeave: '请假天数',
+    leaveToday: p => '今天你请假（' + p + '），不用打卡', rtLeave: '今天请假',
+    rotTitle: '自动排休：固定 / 轮换（管理员）', rotHint: '给每个员工选一种："固定休"是每周固定在那一天休息，每个月都一样；"轮换"是基准月休某一天，之后每个月自动往后推一天（周五之后回到周一）；"不参加"的人，在"休息日安排"日历里手动排。生成后你仍然可以在日历里手动微调。',
     rotRef: '基准月（轮换的人，下面选的休息日是这个月的）', rotSaveBtn: '只保存设置', rotPrevTitle: '这个月每天谁休息（括号里是人数）', rotGenBtn: '保存并生成这个月的休息日',
     rotModeNone: '不参加', rotModeFixed: '固定休', rotModeRot: '轮换', rotNeed: '请至少给一位员工选"固定休"或"轮换"', rotBadRot: '"轮换"只能选周一到周五',
     rotConfirm: m => '会覆盖"固定休"和"轮换"的员工在 ' + m + ' 已有的休息日，确定吗？', rotDone: n => '已生成 ' + n + ' 个休息日',
@@ -394,7 +416,11 @@ const T = {
     windowHint: s => s.nb ? ('Aturan: hari ini tanpa istirahat siang. Masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Pulang ' + s.pe + ', sebelum itu dianggap pulang awal.') : 'Aturan: masuk pagi ' + s.as + ', ' + s.as + '–' + s.asL + ' terlambat, lewat ' + s.asL + ' mangkir. Istirahat ' + s.ae + ', lewat ' + s.aeL + ' dianggap pulang awal. Siang ' + s.psE + '–' + s.ps + ' normal, ' + s.ps + '–' + s.psL + ' terlambat, lewat ' + s.psL + ' mangkir. Pulang sore ' + s.pe + '.', tooLate: s => 'Lewat ' + s.aeL + ', dianggap pulang awal, absen tidak bisa dilakukan', tooEarly: s => 'Absen masuk siang baru bisa mulai ' + s.psE + ' (' + s.psE + '–' + s.ps + ' normal)',
     tooLateAmIn: s => 'Lewat ' + s.asL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin', tooLatePmIn: s => 'Lewat ' + s.psL + ', dianggap mangkir, absen tidak bisa dilakukan. Hubungi admin',
         noBreak: 'Tanpa istirahat siang (cukup absen masuk pagi dan pulang sore)', noBreakTag: 'tanpa istirahat', skipTag: 'tidak perlu hari ini',
-            rotTitle: 'Libur otomatis: tetap / rotasi (Admin)', rotHint: 'Pilih satu untuk tiap karyawan: "Libur tetap" = libur di hari yang sama tiap minggu, tiap bulan sama; "Rotasi" = bulan acuan libur di hari tertentu, lalu tiap bulan bergeser satu hari (setelah Jumat kembali ke Senin); "Tidak ikut" = diatur manual di kalender "Jadwal libur". Hasilnya masih bisa diubah manual.',
+                leaveTitle: 'Catat izin (Admin)', leaveHint: 'Catat di sini jika karyawan izin. Hari izin tidak dihitung belum absen atau mangkir, di laporan bulanan tertulis "Izin", dan karyawan melihat pemberitahuan saat membuka halaman. Bisa seharian, pagi saja, atau sore saja.',
+    lvFrom: 'Dari', lvTo: 'Sampai (kosongkan jika 1 hari)', lvPart: 'Bagian hari', lvReason: 'Alasan (boleh kosong)', lvSave: 'Catat izin',
+    partDay: 'Seharian', partAm: 'Pagi', partPm: 'Sore', lvBad: 'Pilih karyawan dan tanggal yang benar', lvDone: n => n + ' hari tercatat', leaveTag: 'Izin', sumLeave: 'Hari izin',
+    leaveToday: p => 'Hari ini Anda izin (' + p + '), tidak perlu absen', rtLeave: 'Izin hari ini',
+    rotTitle: 'Libur otomatis: tetap / rotasi (Admin)', rotHint: 'Pilih satu untuk tiap karyawan: "Libur tetap" = libur di hari yang sama tiap minggu, tiap bulan sama; "Rotasi" = bulan acuan libur di hari tertentu, lalu tiap bulan bergeser satu hari (setelah Jumat kembali ke Senin); "Tidak ikut" = diatur manual di kalender "Jadwal libur". Hasilnya masih bisa diubah manual.',
     rotRef: 'Bulan acuan (untuk yang rotasi, hari libur di bawah berlaku untuk bulan ini)', rotSaveBtn: 'Simpan pengaturan saja', rotPrevTitle: 'Siapa libur tiap hari bulan ini (jumlah di dalam kurung)', rotGenBtn: 'Simpan & buat jadwal libur bulan ini',
     rotModeNone: 'Tidak ikut', rotModeFixed: 'Libur tetap', rotModeRot: 'Rotasi', rotNeed: 'Pilih "Libur tetap" atau "Rotasi" untuk minimal satu karyawan', rotBadRot: '"Rotasi" hanya Senin–Jumat',
     rotConfirm: m => 'Ini akan menimpa jadwal libur karyawan "Libur tetap" dan "Rotasi" pada ' + m + '. Lanjutkan?', rotDone: n => n + ' hari libur dibuat',
@@ -439,7 +465,7 @@ function applyLang() {
   camLabel();
   if (me) $('who').textContent = me.full_name + (me.role === 'admin' ? t('adminTag') : '');
   setBtns(busy);
-  fillNoteKinds(); gridLabels(); renderSched();
+  fillNoteKinds(); fillLeaveParts(); gridLabels(); renderSched();
   if (me && me.role === 'admin') { showHours('d_'); showHours('o_'); }
   if (me) { loadToday(); loadLocations(); loadMyRest(); loadMyMsgs(); }
 }
@@ -594,7 +620,7 @@ async function loadLocations() {
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const SLOT = {am_in: 'am_in', am_out: 'am_out', pm_in: 'pm_in', pm_out: 'pm_out', in: 'am_in', out: 'pm_out'};
 
-function empBlock(p, byDay, noteDay, restSet, y, m, days) {
+function empBlock(p, byDay, noteDay, restSet, leaveMap, y, m, days) {
   const mm = String(m).padStart(2, '0');
   const box = el('section', null, 'rp');
   box.append(el('h2', t('repDoc') + ' · ' + y + '-' + mm));
@@ -603,7 +629,7 @@ function empBlock(p, byDay, noteDay, restSet, y, m, days) {
   const hr = el('tr');
   [t('colDate'), kindName('am_in'), kindName('am_out'), kindName('pm_in'), kindName('pm_out'), t('colNote')].forEach(h => hr.append(el('th', h)));
   tb.append(hr);
-  let present = 0, late = 0, early = 0, inc = 0, restN = 0;
+  let present = 0, late = 0, early = 0, inc = 0, restN = 0, leaveN = 0;
   for (let d = 1; d <= days; d++) {
     const rec = byDay[y + '-' + mm + '-' + String(d).padStart(2, '0')] || {};
     const tr = el('tr');
@@ -623,12 +649,14 @@ function empBlock(p, byDay, noteDay, restSet, y, m, days) {
     const cnt = KIND_LIST.filter(k => rec[k]).length;
     if (cnt) { present++; if (cnt < 4) inc++; }
     if (restSet.has(y + '-' + mm + '-' + String(d).padStart(2, '0'))) { notes.push(t('restTag')); restN++; }
+    const lvr2 = leaveMap[y + '-' + mm + '-' + String(d).padStart(2, '0')];
+    if (lvr2) { notes.push(t('leaveTag') + (lvr2.part !== 'day' ? ' (' + partName(lvr2.part) + ')' : '') + (lvr2.reason ? ': ' + lvr2.reason : '')); leaveN++; }
     (noteDay[y + '-' + mm + '-' + String(d).padStart(2, '0')] || []).forEach(n => notes.push((n.kind === 'other' ? t('kindOther') : kindName(n.kind)) + ': ' + n.note));
     tr.append(el('td', notes.join('; ')));
     tb.append(tr);
   }
   box.append(tb);
-  box.append(el('p', t('sumDays') + ': ' + present + '    ' + t('sumLate') + ': ' + late + '    ' + t('sumEarly') + ': ' + early + '    ' + t('sumInc') + ': ' + inc + '    ' + t('sumRest') + ': ' + restN, 'rpsum'));
+  box.append(el('p', t('sumDays') + ': ' + present + '    ' + t('sumLate') + ': ' + late + '    ' + t('sumEarly') + ': ' + early + '    ' + t('sumInc') + ': ' + inc + '    ' + t('sumRest') + ': ' + restN + '    ' + t('sumLeave') + ': ' + leaveN, 'rpsum'));
   box.append(el('p', t('sign'), 'rpsign'));
   box.append(el('p', t('printedAt') + ': ' + new Date().toLocaleString('en-GB', {timeZone: tz}) + ' WIB', 'rpfoot'));
   return box;
@@ -665,6 +693,9 @@ async function buildReport() {
     if (re2) throw re2;
     const rby = {};
     (rds || []).forEach(r => { (rby[r.user_id] || (rby[r.user_id] = new Set())).add(r.rest_date); });
+    const {data: lvs2} = await sb.from('leaves').select('user_id,leave_date,part,reason').gte('leave_date', from).lte('leave_date', to);
+    const lby = {};
+    (lvs2 || []).forEach(r => { (lby[r.user_id] || (lby[r.user_id] = {}))[r.leave_date] = r; });
     const by = {};
     rows.forEach(r => {
       const k = SLOT[r.kind]; if (!k) return;
@@ -677,7 +708,7 @@ async function buildReport() {
       (by[p.id] || (p.role === 'employee' && p.active)));
     wrap.textContent = '';
     if (!list.length) { wrap.hidden = true; out.textContent = t('noMatch'); return false; }
-    list.forEach(p => wrap.append(empBlock(p, by[p.id] || {}, nby[p.id] || {}, rby[p.id] || new Set(), y, m, days)));
+    list.forEach(p => wrap.append(empBlock(p, by[p.id] || {}, nby[p.id] || {}, rby[p.id] || new Set(), lby[p.id] || {}, y, m, days)));
     wrap.hidden = false;
     out.style.color = 'var(--ok)'; out.textContent = t('repCount', list.length);
     return true;
@@ -830,8 +861,17 @@ async function loadStaff() {
     msel.append(o);
   });
   if (mcur) msel.value = mcur;
+  const lsel = $('lvEmp'), lcur = lsel.value;
+  lsel.textContent = '';
+  (staff || []).filter(p => p.active).forEach(p => {
+    const o = document.createElement('option'); o.value = p.id;
+    o.textContent = p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '');
+    lsel.append(o);
+  });
+  if (lcur) lsel.value = lcur;
   drawRest();
   loadSent();
+  loadLeaves();
 }
 
 function wdShort(i, loc) { return new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(loc, {weekday: 'short', timeZone: 'UTC'}); }
@@ -887,6 +927,8 @@ async function loadMissing() {
   const {data: nts} = await sb.from('attendance_notes').select('user_id,work_date,kind').gte('work_date', from);
   const {data: rds} = await sb.from('rest_days').select('user_id,rest_date').gte('rest_date', from).lte('rest_date', todayS);
   const restSet = new Set((rds || []).map(r => r.user_id + '|' + r.rest_date));
+  const {data: lvr} = await sb.from('leaves').select('user_id,leave_date,part').gte('leave_date', from).lte('leave_date', todayS);
+  const leaveMap = Object.fromEntries((lvr || []).map(r => [r.user_id + '|' + r.leave_date, r.part]));
   const have = {}, noted = {};
   (rows || []).forEach(r => { const k = SLOT[r.kind]; if (!k) return; (have[r.user_id + '|' + r.work_date] || (have[r.user_id + '|' + r.work_date] = new Set())).add(k); });
   (nts || []).forEach(n => { (noted[n.user_id + '|' + n.work_date] || (noted[n.user_id + '|' + n.work_date] = new Set())).add(n.kind); });
@@ -899,6 +941,8 @@ async function loadMissing() {
       if (!p.active || p.check_missing === false) return;
       if (ds < new Date(p.created_at).toLocaleDateString('en-CA', {timeZone: tz})) return;
       if (restSet.has(p.id + '|' + ds)) return;
+      const lv = leaveMap[p.id + '|' + ds];
+      if (lv === 'day') return;
       const h = have[p.id + '|' + ds] || new Set(), nt = noted[p.id + '|' + ds] || new Set();
       if (nt.has('other')) return;
       const sch = schedInfo(ds, p.id);
@@ -906,10 +950,10 @@ async function loadMissing() {
       const gone = k => h.has(k) || nt.has(k);
       const due = k => ds < todayS || nowMin >= DUE[k];
       const parts = [];
-      if (!gone('am_in') && due('am_in')) parts.push({k: 'am_in', c: 'absent'});
-      else if (!sch.nb && !gone('am_out') && due('am_out')) parts.push({k: 'am_out', c: 'early'});
-      if (!sch.nb && !gone('pm_in') && due('pm_in')) parts.push({k: 'pm_in', c: 'absent'});
-      else if (!gone('pm_out') && due('pm_out')) parts.push({k: 'pm_out', c: 'miss'});
+      if (lv !== 'am' && !gone('am_in') && due('am_in')) parts.push({k: 'am_in', c: 'absent'});
+      else if (lv !== 'am' && !sch.nb && !gone('am_out') && due('am_out')) parts.push({k: 'am_out', c: 'early'});
+      if (lv !== 'pm' && !sch.nb && !gone('pm_in') && due('pm_in')) parts.push({k: 'pm_in', c: 'absent'});
+      else if (lv !== 'pm' && !gone('pm_out') && due('pm_out')) parts.push({k: 'pm_out', c: 'miss'});
       if (parts.length) items.push({ds: ds, name: p.full_name, parts: parts});
     });
   }
@@ -926,9 +970,11 @@ async function loadMissing() {
 async function loadMyRest() {
   if (!me) return;
   const {data} = await sb.from('rest_days').select('rest_date').eq('user_id', me.id).eq('rest_date', today());
+  const {data: lv} = await sb.from('leaves').select('part').eq('user_id', me.id).eq('leave_date', today());
+  const onLeave = !!(lv && lv.length);
   const b = $('restBanner');
-  b.hidden = !(data && data.length);
-  b.textContent = t('restToday');
+  b.hidden = !((data && data.length) || onLeave);
+  b.textContent = onLeave ? t('leaveToday', partName(lv[0].part)) : t('restToday');
   $('myRestCard').hidden = me.role === 'admin';
   if (me.role !== 'admin') drawMyRest();
 }
@@ -967,6 +1013,8 @@ async function loadRestToday() {
   const pick = d => (rows || []).filter(r => r.rest_date === d && names[r.user_id]).map(r => names[r.user_id]).join(', ') || t('noneRest');
   $('rtToday').textContent = t('rtToday') + ': ' + pick(t0);
   $('rtTomorrow').textContent = t('rtTomorrow') + ': ' + pick(t1);
+  const {data: lvs} = await sb.from('leaves').select('user_id,part').eq('leave_date', t0);
+  $('rtLeave').textContent = t('rtLeave') + ': ' + ((lvs || []).filter(r => names[r.user_id]).map(r => names[r.user_id] + ' (' + partName(r.part) + ')').join(', ') || t('noneRest'));
   card.hidden = false;
 }
 
@@ -1256,6 +1304,59 @@ $('rotGen').onclick = async () => {
 };
 $('rotMonth').onchange = rotPreview;
 $('rotRef').onchange = rotPreview;
+
+/* ---------- leave (请假) ---------- */
+const partName = p => t(p === 'am' ? 'partAm' : p === 'pm' ? 'partPm' : 'partDay');
+const dayAfter = ds => new Date(new Date(ds + 'T00:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
+function fillLeaveParts() {
+  const sel = $('lvPart'), cur = sel.value || 'day';
+  sel.textContent = '';
+  ['day', 'am', 'pm'].forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = partName(k); sel.append(o); });
+  sel.value = cur;
+}
+async function loadLeaves() {
+  const card = $('leaveCard');
+  if (!me || me.role !== 'admin') { card.hidden = true; return; }
+  card.hidden = false;
+  if (!$('lvFrom').value) $('lvFrom').value = today();
+  const d0 = new Date(Date.now() - 14 * 864e5).toLocaleDateString('en-CA', {timeZone: tz});
+  const {data: rows} = await sb.from('leaves').select('user_id,leave_date,part,reason').gte('leave_date', d0).order('user_id').order('leave_date');
+  const {data: ps} = await sb.from('profiles').select('id,full_name').eq('role', 'employee');
+  const names = Object.fromEntries((ps || []).map(p => [p.id, p.full_name]));
+  const groups = [];
+  (rows || []).forEach(r => {
+    const g = groups[groups.length - 1];
+    if (g && g.uid === r.user_id && g.part === r.part && g.reason === (r.reason || '') && dayAfter(g.to) === r.leave_date) g.to = r.leave_date;
+    else groups.push({uid: r.user_id, from: r.leave_date, to: r.leave_date, part: r.part, reason: r.reason || ''});
+  });
+  const ul = $('lvList'); ul.textContent = '';
+  groups.sort((a, b) => (a.from < b.from ? 1 : a.from > b.from ? -1 : 0)).forEach(g => {
+    const li = el('li');
+    const range = g.from === g.to ? g.from.slice(5) : g.from.slice(5) + ' ~ ' + g.to.slice(5);
+    li.append(el('span', range + ' · ' + (names[g.uid] || t('staff')) + ' · ' + partName(g.part) + (g.reason ? ' · ' + g.reason : '')));
+    const a = el('a', t('schedDel')); a.tabIndex = 0;
+    a.onclick = async () => {
+      await sb.from('leaves').delete().eq('user_id', g.uid).gte('leave_date', g.from).lte('leave_date', g.to);
+      loadLeaves(); loadMissing(); loadRestToday();
+    };
+    li.append(a); ul.append(li);
+  });
+}
+$('lvSave').onclick = async () => {
+  const out = $('lvMsg'); out.style.color = '';
+  const uid = $('lvEmp').value, from = $('lvFrom').value, to = $('lvTo').value || from;
+  if (!uid || !from || to < from) { out.textContent = t('lvBad'); return; }
+  const rows = []; let d = from;
+  while (d <= to && rows.length < 62) {
+    rows.push({user_id: uid, leave_date: d, part: $('lvPart').value, reason: $('lvReason').value.trim() || null});
+    d = dayAfter(d);
+  }
+  const {error} = await sb.from('leaves').upsert(rows, {onConflict: 'user_id,leave_date'});
+  if (error) { out.textContent = error.message; return; }
+  out.style.color = 'var(--ok)'; out.textContent = t('lvDone', rows.length);
+  $('lvReason').value = ''; $('lvTo').value = '';
+  loadLeaves(); loadMissing(); loadRestToday();
+};
 
 async function loadAlerts() {
   const card = $('alertCard');

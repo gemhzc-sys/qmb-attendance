@@ -132,6 +132,8 @@ async function build() {
     if (ne) throw ne;
     const {data: rds, error: re} = await sb.from('rest_days').select('user_id,rest_date').gte('rest_date', from).lte('rest_date', to);
     if (re) throw re;
+    const {data: lvs} = await sb.from('leaves').select('user_id,leave_date,part').gte('leave_date', from).lte('leave_date', to);
+    const leaveMap = Object.fromEntries((lvs || []).map(r => [r.user_id + '|' + r.leave_date, r.part]));
 
     const match = p => !q || (p.full_name || '').toLowerCase().includes(q) || (p.employee_no || '').toLowerCase().includes(q);
     const list = ps.filter(match);
@@ -139,9 +141,10 @@ async function build() {
     rows.forEach(r => { const k = SLOT[r.kind]; if (!k) return; const key = r.user_id + '|' + r.work_date; (by[key] || (by[key] = new Set())).add(k); });
     (nts || []).forEach(n => { const key = n.user_id + '|' + n.work_date; (noted[key] || (noted[key] = new Set())).add(n.kind); });
 
-    const stat = {}; list.forEach(p => { stat[p.id] = {late: 0, early: 0, absent: 0, slots: 0}; });
+    const stat = {}; list.forEach(p => { stat[p.id] = {late: 0, early: 0, absent: 0, slots: 0, leave: 0}; });
     const flagged = rows.filter(r => r.flag && stat[r.user_id]).sort((a, b) => (a.work_date < b.work_date ? 1 : a.work_date > b.work_date ? -1 : 0));
     flagged.forEach(r => { stat[r.user_id][r.flag]++; });
+    (lvs || []).forEach(r => { if (stat[r.user_id]) stat[r.user_id].leave++; });
 
     const todayS = today();
     const hh = new Date().toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'}).split(':').map(Number);
@@ -161,16 +164,18 @@ async function build() {
         if (ds < new Date(p.created_at).toLocaleDateString('en-CA', {timeZone: tz})) return;
         const key = p.id + '|' + ds;
         if (rest.has(key)) return;
+        const lv = leaveMap[key];
+        if (lv === 'day') return;
         const nt = noted[key] || new Set(); if (nt.has('other')) return;
         const h = by[key] || new Set();
         const gone = k => h.has(k) || nt.has(k);
         const dd2 = dueFor(ds, p.id);
         const due = k => ds < todayS || nowMin >= dd2[k];
         const parts = [];
-        if (!gone('am_in') && due('am_in')) { parts.push({k: 'am_in', c: 'absent'}); stat[p.id].absent++; }
-        else if (!dd2.nb && !gone('am_out') && due('am_out')) { parts.push({k: 'am_out', c: 'early'}); stat[p.id].early++; }
-        if (!dd2.nb && !gone('pm_in') && due('pm_in')) { parts.push({k: 'pm_in', c: 'absent'}); stat[p.id].absent++; }
-        else if (!gone('pm_out') && due('pm_out')) { parts.push({k: 'pm_out', c: 'miss'}); stat[p.id].slots++; }
+        if (lv !== 'am' && !gone('am_in') && due('am_in')) { parts.push({k: 'am_in', c: 'absent'}); stat[p.id].absent++; }
+        else if (lv !== 'am' && !dd2.nb && !gone('am_out') && due('am_out')) { parts.push({k: 'am_out', c: 'early'}); stat[p.id].early++; }
+        if (lv !== 'pm' && !dd2.nb && !gone('pm_in') && due('pm_in')) { parts.push({k: 'pm_in', c: 'absent'}); stat[p.id].absent++; }
+        else if (lv !== 'pm' && !gone('pm_out') && due('pm_out')) { parts.push({k: 'pm_out', c: 'miss'}); stat[p.id].slots++; }
         if (parts.length) missing.push({ds: ds, p: p, parts: parts});
       });
     }
@@ -178,12 +183,13 @@ async function build() {
     // summary table
     const tb = $('sumTable'); tb.textContent = '';
     const hr = document.createElement('tr');
-    ['姓名 / Nama', '迟到 / Terlambat', '早退 / Pulang awal', '旷工 / Mangkir', '缺卡 / Belum absen'].forEach((h, i) => hr.append(cell('th', h, i ? 'n' : '')));
+    ['姓名 / Nama', '迟到 / Terlambat', '早退 / Pulang awal', '旷工 / Mangkir', '缺卡 / Belum absen', '请假 / Izin'].forEach((h, i) => hr.append(cell('th', h, i ? 'n' : '')));
     tb.append(hr);
     list.forEach(p => {
       const s = stat[p.id], tr = document.createElement('tr');
       tr.append(cell('td', p.full_name + (p.employee_no ? ' (' + p.employee_no + ')' : '')));
       [s.late, s.early, s.absent, s.slots].forEach(v => tr.append(cell('td', String(v), 'n' + (v ? ' bad' : ''))));
+      tr.append(cell('td', String(s.leave), 'n'));
       tb.append(tr);
     });
     $('sumTitle').textContent = '汇总 / Ringkasan ' + mv;
@@ -207,8 +213,8 @@ async function build() {
     $('missCard').hidden = !missing.length;
 
     csvMonth = mv;
-    csvRows = [['汇总 Ringkasan ' + mv], ['姓名 Nama', '工号 No', '迟到 Terlambat', '早退 Pulang awal', '旷工 Mangkir', '缺卡 Belum absen']];
-    list.forEach(p => { const s2 = stat[p.id]; csvRows.push([p.full_name, p.employee_no || '', s2.late, s2.early, s2.absent, s2.slots]); });
+    csvRows = [['汇总 Ringkasan ' + mv], ['姓名 Nama', '工号 No', '迟到 Terlambat', '早退 Pulang awal', '旷工 Mangkir', '缺卡 Belum absen', '请假 Izin']];
+    list.forEach(p => { const s2 = stat[p.id]; csvRows.push([p.full_name, p.employee_no || '', s2.late, s2.early, s2.absent, s2.slots, s2.leave]); });
     csvRows.push([]);
     csvRows.push(['明细 Rincian']);
     csvRows.push(['日期 Tanggal', '姓名 Nama', '工号 No', '类型 Jenis', '项目 Item', '时间 Waktu']);
